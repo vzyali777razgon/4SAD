@@ -21,7 +21,9 @@ inline const std::vector<KnobSpec>& knobsFor (const juce::String& id)
     static const std::vector<KnobSpec> tune = {
         { "tune_speed",  "Speed",  "Скорость подтяжки. 0 это робот, больше это естественнее" },
         { "tune_amount", "Amount", "Сила коррекции в процентах" },
-        { "tune_ref",    "Ref",    "Эталонный строй: частота ноты ля, по умолчанию 440 Гц" } };
+        { "tune_ref",    "Ref",    "Эталонный строй: частота ноты ля, по умолчанию 440 Гц" },
+        { "tune_humanize", "Human", "Сохраняет лёгкую естественную расстройку голоса" },
+        { "tune_vibrato",  "Vibrato", "Сохраняет и контролирует естественный вибрато" } };
     static const std::vector<KnobSpec> pitch = {
         { "pitch_semi", "Pitch", "Сдвиг в полутонах" },
         { "pitch_fine", "Fine",  "Точная подстройка в центах" },
@@ -37,8 +39,10 @@ inline const std::vector<KnobSpec>& knobsFor (const juce::String& id)
         { "cheq_lf",   "LF",     "Низ: полка на 100 Гц" },
         { "cheq_lmff", "LMF Hz", "Частота нижней середины" },
         { "cheq_lmf",  "LMF",    "Нижняя середина: плотность или бубнёж" },
+        { "cheq_lmfq", "LMF Q",  "Ширина нижней середины" },
         { "cheq_hmff", "HMF Hz", "Частота верхней середины" },
         { "cheq_hmf",  "HMF",    "Верхняя середина: разборчивость и присутствие" },
+        { "cheq_hmfq", "HMF Q",  "Ширина верхней середины" },
         { "cheq_hf",   "HF",     "Верх: полка на 8 кГц, воздух" } };
     static const std::vector<KnobSpec> comp = {
         { "comp_thresh",  "Thresh",  "Порог: выше этого уровня начинается сжатие" },
@@ -293,6 +297,13 @@ public:
         g.setFont (juce::Font (juce::FontOptions (12.f, juce::Font::bold)));
         const float cents = (target >= 0) ? ((float) target - midi) * 100.f : 0.f;
         g.drawText ("-> " + noteName (target) + "  " + juce::String (cents, 0) + " ct", r, juce::Justification::centredLeft);
+
+        const auto bar = r.removeFromBottom (5.f).reduced (8.f, 0.f);
+        g.setColour (juce::Colour (0xff2a2418));
+        g.fillRoundedRectangle (bar, 2.f);
+        g.setColour (confidence > 0.7f ? juce::Colour (0xff66e9a6) :
+                      confidence > 0.35f ? juce::Colour (0xfff0c46a) : juce::Colour (0xffcc4d67));
+        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.f, 1.f, confidence)), 2.f);
     }
 
 private:
@@ -307,12 +318,14 @@ private:
     {
         const float m = tune.uiMidi.load();
         const int t = tune.uiTarget.load();
-        if (m != midi || t != target) { midi = m; target = t; repaint(); }
+        const float c = tune.uiConfidence.load();
+        if (m != midi || t != target || c != confidence) { midi = m; target = t; confidence = c; repaint(); }
     }
 
     SadTune& tune;
     float midi = 0.f;
     int target = -1;
+    float confidence = 0.f;
 };
 
 //==============================================================================

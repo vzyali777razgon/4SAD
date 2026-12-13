@@ -23,10 +23,10 @@ inline const Skin& skinFor (const juce::String& id)
     {
         { "noise",   "NOISE",   0xff3d3d42, 0xff151517, 0xff5a5a60, 0xffeeeef0, 0xff0d0d0f, 0xff1c1c1f, 0xffd0d0d4, Pattern::Studs,
           "SadNoise: шумодав. Убирает шум и комнату в паузах между словами" },
-        { "tune",    "TUNE",    0xff222224, 0xff050506, 0xffd9a441, 0xfff0c46a, 0xff3a2a08, 0xff1a1a1a, 0xffe8c97a, Pattern::Piano,
+        { "tune",    "TUNE",    0xff27243a, 0xff080611, 0xff9a7cff, 0xffd9ceff, 0xff32245c, 0xff17121f, 0xfff1ecff, Pattern::Piano,
           "SadTune: автотюн. Ключ, лад, скорость. Скорость 0 даёт эффект робота" },
-        { "pitch",   "PITCH",   0xffa65a2c, 0xff5a2b12, 0xffd08a4a, 0xfff5c590, 0xff4a220c, 0xff3b1c0c, 0xfff5d9b8, Pattern::Grain,
-          "SadPitch: сдвиг высоты и форманты отдельно друг от друга" },
+        { "pitch",   "PITCH",   0xff2d1e48, 0xff12091f, 0xff9f6cff, 0xffd9baff, 0xff4a286f, 0xff24143a, 0xffeee1ff, Pattern::Grain,
+          "SadPitch: сдвиг высоты с плавной формой перехода" },
         { "eq",      "EQ",      0xffe9cd9d, 0xffc7a169, 0xff8f6e3c, 0xfff7e6c4, 0xff7a5a2c, 0xff4a3220, 0xff5a4020, Pattern::Bumps,
           "SadEQ: эквалайзер. Низ, середина и верх с живой кривой" },
         { "cheq",    "CH EQ",   0xff8a9886, 0xff4c5849, 0xff77b255, 0xffe4ecd9, 0xff2f3a2d, 0xff2c3a2a, 0xffe4ecd9, Pattern::Bumps,

@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -45,12 +46,14 @@ public:
         wp = 0; dw = 0; acc = 0.f; accCount = 0; sinceHop = 0;
         dA = dB = d0; xfActive = false; xfG = 0.f; xfInc = 0.01f;
         curLog = targetLog = 0.f; smoothCoef = 0.01f;
-        freq = 0.f; voiced = false; miss = 0; nHist = 0; jumpCount = 0;
+        freq = 0.f; voiced = false; confidence = 0.f; miss = 0; nHist = 0; jumpCount = 0;
+        hist[0] = hist[1] = hist[2] = hist[3] = hist[4] = 0.f;
         periodSamples = 0.01 * sampleRate;
     }
 
     int getLatency() const noexcept { return latency; }
     float getFreq() const noexcept { return voiced ? freq : 0.f; }
+    float getConfidence() const noexcept { return voiced ? confidence : 0.f; }
     void setMix (float m) noexcept { mix = m; }
     void setApplyUnvoiced (bool b) noexcept { applyUnvoiced = b; }
 
@@ -218,7 +221,7 @@ private:
         bool found = false;
         float f = 0.f;
 
-        if (rms > 0.002)
+        if (rms > 0.0015)
         {
             for (int tau = 1; tau <= maxLag; ++tau)
             {
@@ -290,6 +293,7 @@ private:
                 {
                     f = (float) (detRate / (double) t);
                     found = f > 60.f && f < 1000.f;
+                    confidence = juce::jlimit (0.f, 1.f, 1.f - juce::jmax (0.f, bq));
                 }
             }
         }
@@ -306,21 +310,19 @@ private:
         if (found)
         {
             miss = 0;
-            hist[2] = hist[1]; hist[1] = hist[0]; hist[0] = std::log2 (f);
-            nHist = juce::jmin (3, nHist + 1);
-            float med = hist[0];
-            if (nHist >= 3)
-            {
-                const float lo = juce::jmin (hist[0], hist[1], hist[2]);
-                const float hi = juce::jmax (hist[0], hist[1], hist[2]);
-                med = hist[0] + hist[1] + hist[2] - lo - hi;
-            }
+            hist[4] = hist[3]; hist[3] = hist[2]; hist[2] = hist[1]; hist[1] = hist[0]; hist[0] = std::log2 (f);
+            nHist = juce::jmin (5, nHist + 1);
+            std::array<float, 5> ordered {};
+            for (int h = 0; h < nHist; ++h) ordered[(size_t) h] = hist[(size_t) h];
+            std::sort (ordered.begin(), ordered.begin() + nHist);
+            const float med = ordered[(size_t) (nHist / 2)];
             freq = std::pow (2.f, med);
             voiced = true;
         }
-        else if (++miss > 3)
+        else if (++miss > 5)
         {
             voiced = false;
+            confidence = 0.f;
             nHist = 0;
         }
     }
@@ -331,7 +333,7 @@ private:
     int wp = 0, accCount = 0, sinceHop = 0, miss = 0, nHist = 0, jumpCount = 0;
     size_t dw = 0;
     float acc = 0.f, curLog = 0.f, targetLog = 0.f, smoothCoef = 0.01f;
-    float freq = 0.f, xfG = 0.f, xfInc = 0.01f, mix = 1.f, hist[3] = { 0.f, 0.f, 0.f };
+    float freq = 0.f, xfG = 0.f, xfInc = 0.01f, mix = 1.f, confidence = 0.f, hist[5] = {};
     bool voiced = false, xfActive = false, applyUnvoiced = false;
 
     std::array<std::vector<float>, 2> buf;

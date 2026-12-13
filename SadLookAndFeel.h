@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace sad::ui
@@ -28,6 +29,19 @@ public:
         const auto arcCol = slider.findColour (juce::Slider::rotarySliderOutlineColourId);
         const auto thumb  = slider.findColour (juce::Slider::thumbColourId);
         const float angle = startAngle + sliderPos * (endAngle - startAngle);
+
+        // тонкие шкалы вокруг ручки выглядят ближе к аппаратному контроллеру
+        for (int tick = 0; tick <= 10; ++tick)
+        {
+            const float p = (float) tick / 10.f;
+            const float a = startAngle + p * (endAngle - startAngle);
+            const float rr = d * 0.5f + (tick % 5 == 0 ? 8.f : 5.f);
+            juce::Point<float> p0 (c.x + std::cos (a) * rr, c.y + std::sin (a) * rr);
+            juce::Point<float> p1 (c.x + std::cos (a) * (rr - (tick % 5 == 0 ? 4.f : 2.f)),
+                                   c.y + std::sin (a) * (rr - (tick % 5 == 0 ? 4.f : 2.f)));
+            g.setColour (tick % 5 == 0 ? arcCol.withAlpha (0.7f) : arcCol.withAlpha (0.25f));
+            g.drawLine (juce::Line<float> (p0, p1), tick % 5 == 0 ? 1.2f : 0.7f);
+        }
 
         // дуга значения
         {

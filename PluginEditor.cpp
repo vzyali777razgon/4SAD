@@ -143,9 +143,11 @@ void SadAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff8a8a92));
     g.setFont (juce::Font (juce::FontOptions (10.f, juce::Font::bold)));
     g.drawText ("VOCAL PROCESSOR", 150, 21, 160, 16, juce::Justification::centredLeft);
+    g.setColour (juce::Colour (0xffc9b5ff));
+    g.setFont (juce::Font (juce::FontOptions (8.f, juce::Font::bold)));
+    g.drawText ("NEURAL VOICE ENGINE", 150, 39, 170, 12, juce::Justification::centredLeft);
     g.setFont (juce::Font (juce::FontOptions (9.f)));
     g.drawText ("SIGNAL CHAIN", 22, 72, 120, 16, juce::Justification::centredLeft);
-    g.drawText ("BETA 0.1", 150, 41, 72, 12, juce::Justification::centredLeft);
 
     // измерители IN и OUT
     auto drawMeter = [&] (juce::Rectangle<float> r, float level, const char* name)

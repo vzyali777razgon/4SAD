@@ -96,15 +96,17 @@ public:
         addFloat (l, "cheq_lf",   "ChEQ LF",     -12.f, 12.f, 0.1f, 0.f, " dB");
         addLogFloat (l, "cheq_lmff", "ChEQ LMF Hz", 200.f, 2500.f, 1.f, 600.f, " Hz");
         addFloat (l, "cheq_lmf",  "ChEQ LMF",    -12.f, 12.f, 0.1f, 0.f, " dB");
+        addFloat (l, "cheq_lmfq", "ChEQ LMF Q",  0.3f, 4.f, 0.01f, 0.9f);
         addLogFloat (l, "cheq_hmff", "ChEQ HMF Hz", 600.f, 7000.f, 1.f, 3000.f, " Hz");
         addFloat (l, "cheq_hmf",  "ChEQ HMF",    -12.f, 12.f, 0.1f, 0.f, " dB");
+        addFloat (l, "cheq_hmfq", "ChEQ HMF Q",  0.3f, 4.f, 0.01f, 0.9f);
         addFloat (l, "cheq_hf",   "ChEQ HF",     -12.f, 12.f, 0.1f, 0.f, " dB");
     }
 
     void attach (Apvts& a) override
     {
-        const char* ids[7] = { "cheq_hpf", "cheq_lf", "cheq_lmff", "cheq_lmf", "cheq_hmff", "cheq_hmf", "cheq_hf" };
-        for (int i = 0; i < 7; ++i) p[i] = a.getRawParameterValue (ids[i]);
+        const char* ids[9] = { "cheq_hpf", "cheq_lf", "cheq_lmff", "cheq_lmf", "cheq_lmfq", "cheq_hmff", "cheq_hmf", "cheq_hmfq", "cheq_hf" };
+        for (int i = 0; i < 9; ++i) p[i] = a.getRawParameterValue (ids[i]);
     }
 
     void prepare (const juce::dsp::ProcessSpec& s) override
@@ -118,15 +120,15 @@ public:
 
     void process (juce::AudioBuffer<float>& b) override
     {
-        float v[7];
-        for (int i = 0; i < 7; ++i) v[i] = p[i]->load();
+        float v[9];
+        for (int i = 0; i < 9; ++i) v[i] = p[i]->load();
 
         if (v[0] != last[0]) *hpf.state = *Coeffs::makeHighPass (sr, clampFrequency (juce::jmax (20.f, v[0]), sr), 0.707f);
         if (v[1] != last[1]) *lf.state  = *Coeffs::makeLowShelf (sr, clampFrequency (100.f, sr), 0.707f, dB (v[1]));
-        if (v[2] != last[2] || v[3] != last[3]) *lmf.state = *Coeffs::makePeakFilter (sr, clampFrequency (v[2], sr), 0.9f, dB (v[3]));
-        if (v[4] != last[4] || v[5] != last[5]) *hmf.state = *Coeffs::makePeakFilter (sr, clampFrequency (v[4], sr), 0.9f, dB (v[5]));
-        if (v[6] != last[6]) *hf.state  = *Coeffs::makeHighShelf (sr, clampFrequency (8000.f, sr), 0.707f, dB (v[6]));
-        for (int i = 0; i < 7; ++i) last[i] = v[i];
+        if (v[2] != last[2] || v[3] != last[3] || v[4] != last[4]) *lmf.state = *Coeffs::makePeakFilter (sr, clampFrequency (v[2], sr), v[4], dB (v[3]));
+        if (v[5] != last[5] || v[6] != last[6] || v[7] != last[7]) *hmf.state = *Coeffs::makePeakFilter (sr, clampFrequency (v[5], sr), v[7], dB (v[6]));
+        if (v[8] != last[8]) *hf.state  = *Coeffs::makeHighShelf (sr, clampFrequency (8000.f, sr), 0.707f, dB (v[8]));
+        for (int i = 0; i < 9; ++i) last[i] = v[i];
 
         juce::dsp::AudioBlock<float> block (b);
         juce::dsp::ProcessContextReplacing<float> ctx (block);
@@ -141,8 +143,8 @@ private:
 
     Dup hpf, lf, lmf, hmf, hf;
     double sr = 44100.0;
-    float last[7] = {};
-    Param p[7] = {};
+    float last[9] = {};
+    Param p[9] = {};
 };
 
 //==============================================================================
@@ -569,7 +571,7 @@ public:
                     wet = 0.5f * (wet + w2);
                 }
                 buf[(size_t) c][(size_t) wp] = in + fb * fbLp[(size_t) c].lp (wet);
-                d[i] = in * (1.f - 0.5f * mix) + wet * mix;
+                d[i] = in + (wet - in) * mix;
             }
             wp = (wp + 1) & mask;
             phase += inc;

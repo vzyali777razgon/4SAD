@@ -20,6 +20,8 @@ public:
     std::atomic<int>   uiTarget { -1 };    // нота, в которую тянем
 
     SadTune() : Module ("SadTune", "tune") {}
+    std::atomic<float> uiConfidence { 0.f };
+    std::atomic<float> uiCents { 0.f };
 
     void addParameters (Layout& l) override
     {
@@ -29,6 +31,8 @@ public:
         addFloat (l, "tune_speed",  "Tune Speed",  0.f, 400.f, 1.f, 20.f, " ms");
         addFloat (l, "tune_amount", "Tune Amount", 0.f, 100.f, 1.f, 100.f, " %");
         addFloat (l, "tune_ref",    "Tune Ref",    415.f, 466.f, 0.1f, 440.f, " Hz");
+        addFloat (l, "tune_humanize", "Tune Humanize", 0.f, 100.f, 1.f, 30.f, " %");
+        addFloat (l, "tune_vibrato",  "Tune Vibrato",  0.f, 100.f, 1.f, 20.f, " %");
     }
 
     void attach (Apvts& a) override
@@ -38,17 +42,23 @@ public:
         speed  = a.getRawParameterValue ("tune_speed");
         amount = a.getRawParameterValue ("tune_amount");
         ref    = a.getRawParameterValue ("tune_ref");
+        humanize = a.getRawParameterValue ("tune_humanize");
+        vibrato  = a.getRawParameterValue ("tune_vibrato");
     }
 
     void prepare (const juce::dsp::ProcessSpec& s) override
     {
         engine.prepare (s.sampleRate);
         lastNote = lastKey = lastScale = -1;
+        humanPhase = vibrPhase = 0.f;
     }
     void reset() override
     {
         engine.reset();
         lastNote = lastKey = lastScale = -1;
+        humanPhase = vibrPhase = 0.f;
+        uiConfidence.store (0.f);
+        uiCents.store (0.f);
     }
     int getLatency() const override { return engine.getLatency(); }
 
@@ -60,6 +70,12 @@ public:
         const float refHz = ref->load();
         const float amt = amount->load() * 0.01f;
         const float tau = juce::jmax (0.0005f, speed->load() * 0.001f);
+        const float human = humanize->load() * 0.01f;
+        const float vibr = vibrato->load() * 0.01f;
+        humanPhase += 0.0026f;
+        if (humanPhase >= 1.f) humanPhase -= 1.f;
+        vibrPhase += 0.0062f;
+        if (vibrPhase >= 1.f) vibrPhase -= 1.f;
 
         engine.setMix (1.f);
         engine.setApplyUnvoiced (false);
@@ -72,6 +88,8 @@ public:
             {
                 uiMidi.store (0.f);
                 uiTarget.store (-1);
+                uiCents.store (0.f);
+                uiConfidence.store (0.f);
                 return t;
             }
 
@@ -96,11 +114,18 @@ public:
                 lastNote = note;
             }
 
-            const float full = std::pow (2.f, ((float) note - midi) / 12.f);
+            float cents = ((float) note - midi) * 100.f;
+            const float humanLfo = std::sin (2.f * kPi * humanPhase) * (18.f * human);
+            const float vibratoCents = std::sin (2.f * kPi * vibrPhase) * (42.f * vibr);
+            cents += humanLfo + vibratoCents;
+            const float correction = juce::jlimit (-100.f, 100.f, cents);
+            const float full = std::pow (2.f, correction / 1200.f);
             t.ratio = std::pow (full, amt);
             t.tauSec = tau;
             uiMidi.store (midi);
             uiTarget.store (note);
+            uiCents.store (cents);
+            uiConfidence.store (engine.getConfidence());
             return t;
         });
     }
@@ -108,7 +133,9 @@ public:
 private:
     PitchEngine engine;
     int lastNote = -1, lastKey = -1, lastScale = -1;
+    float humanPhase = 0.f, vibrPhase = 0.f;
     Param key = nullptr, scale = nullptr, speed = nullptr, amount = nullptr, ref = nullptr;
+    Param humanize = nullptr, vibrato = nullptr;
 };
 
 //==============================================================================
