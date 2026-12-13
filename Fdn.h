@@ -51,7 +51,8 @@ public:
             tgtLen[i] = juce_clamp (baseMs[i] * 0.001 * sr * scale, 16.0, (double) size - 64.0);
             gain[i] = (float) std::pow (10.0, -3.0 * tgtLen[i] / (std::max (0.05, (double) rt60Sec) * sr));
         }
-        dampA = 1.f - std::exp (-2.f * 3.14159265f * dampHz / (float) sr);
+        const float safeDampHz = (float) std::min ((double) dampHz, 0.45 * sr);
+        dampA = 1.f - std::exp (-2.f * 3.14159265f * safeDampHz / (float) sr);
         modDepth = mod01 * 0.0004f * (float) sr;      // до 0.4 мс
         if (! initialised) { for (int i = 0; i < N; ++i) curLen[i] = tgtLen[i]; initialised = true; }
     }

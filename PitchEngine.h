@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -28,8 +29,8 @@ public:
         d0 = (double) latency;
         dec = juce::jmax (1, (int) std::lround (sr / 24000.0));
         detRate = sr / (double) dec;
-        minLag = juce::jmax (8, (int) std::floor (detRate / 800.0));
-        maxLag = (int) std::ceil (detRate / 70.0);
+        minLag = juce::jmax (8, (int) std::floor (detRate / 1100.0));
+        maxLag = (int) std::ceil (detRate / 55.0);
         ring.assign (4096, 0.f);
         scratch.assign ((size_t) (win + maxLag + 4), 0.f);
         diff.assign ((size_t) maxLag + 2, 0.f);
@@ -45,12 +46,14 @@ public:
         wp = 0; dw = 0; acc = 0.f; accCount = 0; sinceHop = 0;
         dA = dB = d0; xfActive = false; xfG = 0.f; xfInc = 0.01f;
         curLog = targetLog = 0.f; smoothCoef = 0.01f;
-        freq = 0.f; voiced = false; miss = 0; nHist = 0; jumpCount = 0;
+        freq = 0.f; voiced = false; confidence = 0.f; miss = 0; nHist = 0; jumpCount = 0;
+        hist[0] = hist[1] = hist[2] = hist[3] = hist[4] = 0.f;
         periodSamples = 0.01 * sampleRate;
     }
 
     int getLatency() const noexcept { return latency; }
     float getFreq() const noexcept { return voiced ? freq : 0.f; }
+    float getConfidence() const noexcept { return voiced ? confidence : 0.f; }
     void setMix (float m) noexcept { mix = m; }
     void setApplyUnvoiced (bool b) noexcept { applyUnvoiced = b; }
 
@@ -75,7 +78,7 @@ public:
                 targetLog = std::log (juce::jlimit (0.25f, 4.f, t.ratio));
                 smoothCoef = 1.f - std::exp (-1.f / (juce::jmax (0.0002f, t.tauSec) * (float) sampleRate));
                 if (voiced && freq > 0.f)
-                    periodSamples = juce::jlimit (sampleRate / 900.0, sampleRate / 65.0, sampleRate / (double) freq);
+                    periodSamples = juce::jlimit (sampleRate / 1100.0, sampleRate / 55.0, sampleRate / (double) freq);
             }
 
             curLog += (targetLog - curLog) * smoothCoef;
@@ -125,7 +128,7 @@ public:
 
 private:
     static constexpr int kMask = 16383;
-    static constexpr int win = 512, hop = 128, kMaxSeg = 480;
+    static constexpr int win = 768, hop = 128, kMaxSeg = 480;
 
     // Прыжок на период. Точное место стыка ищем по совпадению недавней истории выхода
     // (то, что мы только что проиграли) с историей вокруг нового места чтения.
@@ -218,14 +221,16 @@ private:
         bool found = false;
         float f = 0.f;
 
-        if (rms > 0.002)
+        if (rms > 0.0015)
         {
             for (int tau = 1; tau <= maxLag; ++tau)
             {
                 double sum = 0.0;
+                const int start = maxLag - tau;
                 for (int j = 0; j < win; ++j)
                 {
-                    const double dlt = (double) scratch[(size_t) j] - (double) scratch[(size_t) (j + tau)];
+                    const double dlt = (double) scratch[(size_t) (start + j)]
+                                     - (double) scratch[(size_t) (start + j + tau)];
                     sum += dlt * dlt;
                 }
                 diff[(size_t) tau] = (float) sum;
@@ -259,15 +264,16 @@ private:
                 for (int i = 0; i < nc; ++i)
                     if (cmnd[(size_t) cand[i]] <= cmnd[(size_t) cand[bestC]] + 0.08f) { est = cand[i]; break; }
 
-                // непрерывность: если уже следим за голосом, берём ближайшего по высоте
+                // Combine periodicity confidence with continuity to avoid sticking to a weak octave.
                 if (voiced && freq > 0.f)
                 {
-                    float bestD = 1.0e9f;
+                    float bestScore = 1.0e9f;
                     for (int i = 0; i < nc; ++i)
                     {
                         const float fc = (float) (detRate / (double) cand[i]);
-                        const float dist = std::abs (std::log2 (fc / freq));
-                        if (dist < bestD) { bestD = dist; est = cand[i]; }
+                        const float semitones = 12.f * std::abs (std::log2 (fc / freq));
+                        const float score = cmnd[(size_t) cand[i]] + 0.025f * semitones;
+                        if (score < bestScore) { bestScore = score; est = cand[i]; }
                     }
                 }
             }
@@ -284,14 +290,18 @@ private:
                 float t = (float) est;
                 const float a = cmnd[(size_t) est - 1], bq = cmnd[(size_t) est], c = cmnd[(size_t) est + 1];
                 const float den = a - 2.f * bq + c;
-                if (std::abs (den) > 1.0e-9f) t += 0.5f * (a - c) / den;
+                if (std::abs (den) > 1.0e-9f)
+                    t += juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / den);
                 if (t > 1.f)
                 {
                     f = (float) (detRate / (double) t);
-                    found = f > 60.f && f < 1000.f;
+                    found = f >= 55.f && f <= 1100.f;
+                    confidence = juce::jlimit (0.f, 1.f, 1.f - juce::jmax (0.f, bq));
                 }
             }
         }
+        if (! found)
+            confidence *= 0.72f;
 
         // защита от внезапных скачков (больше ~5 полутонов) пока голос уже ведётся
         if (found && voiced && freq > 0.f && std::abs (std::log2 (f / freq)) > 0.4f)
@@ -305,21 +315,28 @@ private:
         if (found)
         {
             miss = 0;
-            hist[2] = hist[1]; hist[1] = hist[0]; hist[0] = std::log2 (f);
-            nHist = juce::jmin (3, nHist + 1);
-            float med = hist[0];
-            if (nHist >= 3)
+            hist[4] = hist[3]; hist[3] = hist[2]; hist[2] = hist[1]; hist[1] = hist[0]; hist[0] = std::log2 (f);
+            nHist = juce::jmin (5, nHist + 1);
+            float ordered[5] {};
+            for (int h = 0; h < nHist; ++h)
             {
-                const float lo = juce::jmin (hist[0], hist[1], hist[2]);
-                const float hi = juce::jmax (hist[0], hist[1], hist[2]);
-                med = hist[0] + hist[1] + hist[2] - lo - hi;
+                const float value = hist[(size_t) h];
+                int insertAt = h;
+                while (insertAt > 0 && ordered[insertAt - 1] > value)
+                {
+                    ordered[insertAt] = ordered[insertAt - 1];
+                    --insertAt;
+                }
+                ordered[insertAt] = value;
             }
+            const float med = ordered[nHist / 2];
             freq = std::pow (2.f, med);
             voiced = true;
         }
-        else if (++miss > 3)
+        else if (++miss > 5)
         {
             voiced = false;
+            confidence = 0.f;
             nHist = 0;
         }
     }
@@ -330,7 +347,7 @@ private:
     int wp = 0, accCount = 0, sinceHop = 0, miss = 0, nHist = 0, jumpCount = 0;
     size_t dw = 0;
     float acc = 0.f, curLog = 0.f, targetLog = 0.f, smoothCoef = 0.01f;
-    float freq = 0.f, xfG = 0.f, xfInc = 0.01f, mix = 1.f, hist[3] = { 0.f, 0.f, 0.f };
+    float freq = 0.f, xfG = 0.f, xfInc = 0.01f, mix = 1.f, confidence = 0.f, hist[5] = {};
     bool voiced = false, xfActive = false, applyUnvoiced = false;
 
     std::array<std::vector<float>, 2> buf;

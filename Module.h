@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -9,6 +10,12 @@ using Apvts  = juce::AudioProcessorValueTreeState;
 using Param  = std::atomic<float>*;
 
 constexpr float kPi = 3.14159265358979f;
+
+inline float clampFrequency (float frequency, double sampleRate)
+{
+    const float upper = juce::jmax (1.f, (float) sampleRate * 0.45f);
+    return juce::jlimit (1.f, upper, frequency);
+}
 
 // Базовый класс любого модуля цепочки (SadComp, SadEQ и т.д.).
 class Module
@@ -39,6 +46,16 @@ protected:
             juce::AudioParameterFloatAttributes().withLabel (unit)));
     }
 
+    static void addLogFloat (Layout& layout, const juce::String& paramId, const juce::String& label,
+                             float lo, float hi, float step, float def, const juce::String& unit = {})
+    {
+        auto range = juce::NormalisableRange<float> (lo, hi, step);
+        range.setSkewForCentre (std::sqrt (lo * hi));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { paramId, 1 }, label, range, def,
+            juce::AudioParameterFloatAttributes().withLabel (unit)));
+    }
+
     static void addChoice (Layout& layout, const juce::String& paramId, const juce::String& label,
                            const juce::StringArray& items, int def)
     {
@@ -55,7 +72,12 @@ private:
 struct OnePole
 {
     float a = 0.f, z = 0.f;
-    void set (float fc, double sr) { a = 1.f - std::exp (-2.f * kPi * fc / (float) sr); }
+    void set (float fc, double sr)
+    {
+        const float safeRate = juce::jmax (1.f, (float) sr);
+        const float safeFrequency = juce::jlimit (1.f, juce::jmax (1.f, safeRate * 0.45f), fc);
+        a = 1.f - std::exp (-2.f * kPi * safeFrequency / safeRate);
+    }
     float lp (float x) { z += a * (x - z); return z; }
     void clear() { z = 0.f; }
 };

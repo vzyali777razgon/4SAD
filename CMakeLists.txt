@@ -29,8 +29,32 @@ juce_add_plugin(SadPlugin
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
 target_sources(SadPlugin PRIVATE
-    Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    PluginProcessor.cpp
+    PluginEditor.cpp)
+
+set(SAD_RENDERED_ASSETS
+    assets/rendered/noise.png
+    assets/rendered/tune.png
+    assets/rendered/pitch.png
+    assets/rendered/eq.png
+    assets/rendered/cheq.png
+    assets/rendered/comp.png
+    assets/rendered/sat.png
+    assets/rendered/deess.png
+    assets/rendered/doubler.png
+    assets/rendered/delay.png
+    assets/rendered/reverb.png
+    assets/rendered/stereo.png
+    assets/rendered/flanger.png
+    assets/rendered/chorus.png
+    assets/rendered/phaser.png
+    assets/rendered/flangus.png
+    assets/rendered/limiter.png
+    assets/rendered/knob.png)
+juce_add_binary_data(SadPluginAssets
+    NAMESPACE PluginAssets
+    SOURCES ${SAD_RENDERED_ASSETS})
+target_link_libraries(SadPlugin PRIVATE SadPluginAssets)
 
 target_compile_options(SadPlugin PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
@@ -47,3 +71,20 @@ target_link_libraries(SadPlugin
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+option(4SAD_BUILD_TESTS "Build focused DSP verification tests" OFF)
+if (4SAD_BUILD_TESTS)
+    enable_testing()
+    add_executable(PitchEngineTests tests/PitchEngineTests.cpp)
+    target_include_directories(PitchEngineTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(PitchEngineTests PRIVATE
+        JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
+        JUCE_USE_CURL=0
+        JUCE_WEB_BROWSER=0)
+    target_link_libraries(PitchEngineTests
+        PRIVATE
+            juce::juce_audio_basics
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+    add_test(NAME PitchEngineTests COMMAND PitchEngineTests)
+endif()

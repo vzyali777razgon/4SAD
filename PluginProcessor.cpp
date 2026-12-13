@@ -54,8 +54,20 @@ void SadAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     if (masterOn->load() < 0.5f)
     {
+        if (! wasMasterBypassed)
+        {
+            rack.reset();
+            wasMasterBypassed = true;
+        }
+        rack.processBypass (buffer);
         outPeak.store (juce::jmax (outPeak.load(), peakOf()));
         return;
+    }
+
+    if (wasMasterBypassed)
+    {
+        rack.reset();
+        wasMasterBypassed = false;
     }
 
     if (auto* ph = getPlayHead())

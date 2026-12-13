@@ -1,6 +1,6 @@
 #pragma once
 #include "PluginProcessor.h"
-#include "UI/ChainView.h"
+#include "ChainView.h"
 
 class SadAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer
 {

@@ -20,6 +20,8 @@ public:
     std::atomic<int>   uiTarget { -1 };    // нота, в которую тянем
 
     SadTune() : Module ("SadTune", "tune") {}
+    std::atomic<float> uiConfidence { 0.f };
+    std::atomic<float> uiCents { 0.f };
 
     void addParameters (Layout& l) override
     {
@@ -29,6 +31,8 @@ public:
         addFloat (l, "tune_speed",  "Tune Speed",  0.f, 400.f, 1.f, 20.f, " ms");
         addFloat (l, "tune_amount", "Tune Amount", 0.f, 100.f, 1.f, 100.f, " %");
         addFloat (l, "tune_ref",    "Tune Ref",    415.f, 466.f, 0.1f, 440.f, " Hz");
+        addFloat (l, "tune_humanize", "Tune Humanize", 0.f, 100.f, 1.f, 30.f, " %");
+        addFloat (l, "tune_vibrato",  "Tune Vibrato",  0.f, 100.f, 1.f, 20.f, " %");
     }
 
     void attach (Apvts& a) override
@@ -38,19 +42,44 @@ public:
         speed  = a.getRawParameterValue ("tune_speed");
         amount = a.getRawParameterValue ("tune_amount");
         ref    = a.getRawParameterValue ("tune_ref");
+        humanize = a.getRawParameterValue ("tune_humanize");
+        vibrato  = a.getRawParameterValue ("tune_vibrato");
     }
 
-    void prepare (const juce::dsp::ProcessSpec& s) override { engine.prepare (s.sampleRate); lastNote = -1; }
-    void reset() override { engine.reset(); lastNote = -1; }
+    void prepare (const juce::dsp::ProcessSpec& s) override
+    {
+        sampleRate = s.sampleRate;
+        engine.prepare (s.sampleRate);
+        lastNote = lastKey = lastScale = -1;
+        smoothedMidi = 0.f;
+        hasSmoothedMidi = false;
+    }
+    void reset() override
+    {
+        engine.reset();
+        lastNote = lastKey = lastScale = -1;
+        smoothedMidi = 0.f;
+        hasSmoothedMidi = false;
+        uiConfidence.store (0.f);
+        uiCents.store (0.f);
+        uiMidi.store (0.f);
+        uiTarget.store (-1);
+    }
     int getLatency() const override { return engine.getLatency(); }
 
     void process (juce::AudioBuffer<float>& b) override
     {
         const int k = (int) key->load();
-        const int mask = scaleMask ((int) scale->load());
+        const int scaleIndex = (int) scale->load();
+        const int mask = scaleMask (scaleIndex);
         const float refHz = ref->load();
         const float amt = amount->load() * 0.01f;
         const float tau = juce::jmax (0.0005f, speed->load() * 0.001f);
+        const float human = humanize->load() * 0.01f;
+        const float vibr = vibrato->load() * 0.01f;
+        const float frameSeconds = 128.f * (float) juce::jmax (1, (int) std::lround (sampleRate / 24000.0))
+                                 / (float) sampleRate;
+        const float baselineCoef = 1.f - std::exp (-frameSeconds / 0.12f);
 
         engine.setMix (1.f);
         engine.setApplyUnvoiced (false);
@@ -63,10 +92,27 @@ public:
             {
                 uiMidi.store (0.f);
                 uiTarget.store (-1);
+                uiCents.store (0.f);
+                uiConfidence.store (0.f);
+                hasSmoothedMidi = false;
+                lastNote = -1;
                 return t;
             }
 
             const float midi = 69.f + 12.f * std::log2 (f / refHz);
+            if (! hasSmoothedMidi)
+            {
+                smoothedMidi = midi;
+                hasSmoothedMidi = true;
+            }
+            const float vibratoDeviation = midi - smoothedMidi;
+            smoothedMidi += baselineCoef * vibratoDeviation;
+            if (k != lastKey || scaleIndex != lastScale)
+            {
+                lastNote = -1;
+                lastKey = k;
+                lastScale = scaleIndex;
+            }
             int note = lastNote;
             if (note < 0 || std::abs (midi - (float) note) > 0.7f)
             {
@@ -81,19 +127,28 @@ public:
                 lastNote = note;
             }
 
-            const float full = std::pow (2.f, ((float) note - midi) / 12.f);
+            float cents = ((float) note - midi) * 100.f + vibratoDeviation * 100.f * vibr;
+            const float deadZone = human * 18.f;
+            const float correction = std::copysign (juce::jmax (0.f, std::abs (cents) - deadZone), cents);
+            const float full = std::pow (2.f, juce::jlimit (-100.f, 100.f, correction) / 1200.f);
             t.ratio = std::pow (full, amt);
             t.tauSec = tau;
             uiMidi.store (midi);
             uiTarget.store (note);
+            uiCents.store (correction * amt);
+            uiConfidence.store (engine.getConfidence());
             return t;
         });
     }
 
 private:
     PitchEngine engine;
-    int lastNote = -1;
+    int lastNote = -1, lastKey = -1, lastScale = -1;
+    double sampleRate = 44100.0;
+    float smoothedMidi = 0.f;
+    bool hasSmoothedMidi = false;
     Param key = nullptr, scale = nullptr, speed = nullptr, amount = nullptr, ref = nullptr;
+    Param humanize = nullptr, vibrato = nullptr;
 };
 
 //==============================================================================
