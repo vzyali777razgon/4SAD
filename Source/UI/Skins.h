@@ -25,11 +25,11 @@ inline const Skin& skinFor (const juce::String& id)
           "SadNoise: шумодав. Убирает шум и комнату в паузах между словами" },
         { "tune",    "TUNE",    0xff222224, 0xff050506, 0xffd9a441, 0xfff0c46a, 0xff3a2a08, 0xff1a1a1a, 0xffe8c97a, Pattern::Piano,
           "SadTune: автотюн. Ключ, лад, скорость. Скорость 0 даёт эффект робота" },
-        { "pitch",   "PITCH",   0xffa65a2c, 0xff5a2b12, 0xffd08a4a, 0xfff5c590, 0xff4a220c, 0xff3b1c0c, 0xfff5d9b8, Pattern::Grain,
+        { "pitch",   "PITCH",   0xffc7b59b, 0xff79664f, 0xffe1d0b4, 0xfff4e8d4, 0xff51402f, 0xff514638, 0xfff0e2cb, Pattern::Grain,
           "SadPitch: сдвиг высоты и форманты отдельно друг от друга" },
-        { "eq",      "EQ",      0xffe9cd9d, 0xffc7a169, 0xff8f6e3c, 0xfff7e6c4, 0xff7a5a2c, 0xff4a3220, 0xff5a4020, Pattern::Bumps,
+        { "eq",      "EQ",      0xffd7c7a8, 0xff87785f, 0xffeee0c4, 0xfffff2d9, 0xff59472e, 0xff5a4b38, 0xff463a2a, Pattern::Bumps,
           "SadEQ: эквалайзер. Низ, середина и верх с живой кривой" },
-        { "cheq",    "CH EQ",   0xff8a9886, 0xff4c5849, 0xff77b255, 0xffe4ecd9, 0xff2f3a2d, 0xff2c3a2a, 0xffe4ecd9, Pattern::Bumps,
+        { "cheq",    "CH EQ",   0xffc9b58e, 0xff8c7958, 0xffe8d6ad, 0xfffff0d0, 0xff625035, 0xff66553a, 0xff493d2b, Pattern::Grain,
           "SadChEQ: канальный эквалайзер в духе большого пульта" },
         { "comp",    "COMP",    0xff9a9da3, 0xff4d5055, 0xff2a2c30, 0xffd8dbdf, 0xff23252a, 0xffff9a1f, 0xffeeeeee, Pattern::Rivets,
           "SadComp: компрессор. Выравнивает громкость вокала" },
@@ -39,21 +39,21 @@ inline const Skin& skinFor (const juce::String& id)
           "SadDeEss: де-эссер. Убирает резкие «с» и «ш»" },
         { "doubler", "DOUBLER", 0xfff7b0aa, 0xffe5766f, 0xfffff0e6, 0xfffff4ea, 0xffb84a47, 0xfffff1e8, 0xff7a2e2c, Pattern::Plain,
           "SadDoubler: дубль голоса, шире и плотнее без перезаписи" },
-        { "delay",   "DELAY",   0xfff3e7ca, 0xffd6c196, 0xffb39560, 0xfffff6dc, 0xff8a6a3a, 0xffc9ab7a, 0xff5a4426, Pattern::Plain,
+        { "delay",   "DELAY",   0xff8a5939, 0xff3c2419, 0xffd19a61, 0xffffdfae, 0xff3b2114, 0xff6a4328, 0xffffe0b5, Pattern::Grain,
           "SadDelay: эхо в темп трека" },
-        { "reverb",  "REVERB",  0xffefe2ff, 0xffbfa6f4, 0xffa88be8, 0xffffffff, 0xff8f6ad8, 0xff8e5cf0, 0xff5a3aa8, Pattern::Clouds,
+        { "reverb",  "REVERB",  0xffe2d0ad, 0xffa88f68, 0xfff2dfb9, 0xfffff1d2, 0xff655036, 0xff806a4b, 0xff51412d, Pattern::Bumps,
           "SadReverb: ревербератор. Room, Plate, Chamber, Hall" },
-        { "stereo",  "STEREO",  0xff35c9ea, 0xff0b8fbc, 0xff7fe3f7, 0xffffa733, 0xff7a2c00, 0xff1a7fe0, 0xffffffff, Pattern::Plain,
+        { "stereo",  "STEREO",  0xff34383e, 0xff101216, 0xff707984, 0xffe6e9ed, 0xff171a20, 0xff22262d, 0xffcbd0d8, Pattern::Mesh,
           "SadStereo: ширина стерео, низ остаётся по центру" },
-        { "flanger", "FLANGER", 0xffffdf4a, 0xfff2b705, 0xffffefa0, 0xfffff6c8, 0xff8a6200, 0xffe08a00, 0xff6a4a00, Pattern::Plain,
+        { "flanger", "FLANGER", 0xff5a4d8b, 0xff211d3d, 0xffb5a8f4, 0xffeeeaff, 0xff211b45, 0xff6556a8, 0xffe0dcff, Pattern::Rivets,
           "SadFlanger: реактивный свип, как в старых хитах" },
-        { "chorus",  "CHORUS",  0xfff4f0e8, 0xffd0c9bb, 0xff8a8578, 0xffffffff, 0xff3a3a3a, 0xff4a4a4a, 0xff3a3a3a, Pattern::Spots,
+        { "chorus",  "CHORUS",  0xff79d9ee, 0xff176c9a, 0xffa4efff, 0xffe8fbff, 0xff10405c, 0xff246f91, 0xffe3faff, Pattern::Clouds,
           "SadChorus: утолщает голос расстроенными копиями" },
-        { "phaser",  "PHASER",  0xffdcd8ec, 0xffa79fc7, 0xff8a82b0, 0xffffffff, 0xff6a62a0, 0xff7a6fd0, 0xff4a4478, Pattern::Plain,
+        { "phaser",  "PHASER",  0xff8a82aa, 0xff39334e, 0xffc0b7df, 0xfff2edff, 0xff29243d, 0xff756b9d, 0xffe7e1fa, Pattern::Rivets,
           "SadPhaser: плывущие вырезы по спектру" },
-        { "flangus", "FLANGUS", 0xffff6b74, 0xffc41e3a, 0xffffa0a8, 0xffffe3e6, 0xff7a0f24, 0xff3a0a14, 0xffffe3e6, Pattern::Plain,
+        { "flangus", "FLANGUS", 0xffb8d84b, 0xff4c6418, 0xffe2ff75, 0xfff4ffce, 0xff31440d, 0xff5e7d20, 0xffefffb8, Pattern::Lava,
           "SadFlangus: ансамбль между хорусом и флэнджером" },
-        { "limiter", "LIMITER", 0xffece6d2, 0xffbfb797, 0xff8d8668, 0xff3a3a3a, 0xffece6d2, 0xff3a3a3a, 0xff3a3a3a, Pattern::Plain,
+        { "limiter", "LIMITER", 0xff44464a, 0xff151619, 0xffe3b82f, 0xffffdf5a, 0xff17181b, 0xff24262a, 0xffffe7a0, Pattern::Rivets,
           "SadLimiter: лимитер. Громко и без перегруза" },
     };
 
@@ -236,28 +236,81 @@ inline void paintPattern (juce::Graphics& g, juce::Rectangle<float> r, const Ski
 
 inline void paintPedalBody (juce::Graphics& g, juce::Rectangle<float> r, const Skin& s, bool mini = false)
 {
-    const float corner = mini ? 7.f : 26.f;
+    const float corner = mini ? 7.f : 23.f;
     juce::Path body;
     body.addRoundedRectangle (r, corner);
 
     if (! mini)
-        juce::DropShadow (juce::Colours::black.withAlpha (0.55f), 22, { 0, 10 }).drawForPath (g, body);
+        juce::DropShadow (juce::Colours::black.withAlpha (0.72f), 25, { 0, 12 }).drawForPath (g, body);
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (s.top), r.getX(), r.getY(),
-                                             juce::Colour (s.bottom), r.getX(), r.getBottom(), false));
+    // Cast-metal shell: dark side wall, top bevel and inset faceplate.
+    g.setGradientFill (juce::ColourGradient (juce::Colour (s.trim).darker (0.62f), r.getX(), r.getY(),
+                                             juce::Colour (s.bottom).darker (0.35f), r.getX(), r.getBottom(), false));
     g.fillPath (body);
+
+    auto face = r.reduced (mini ? 1.5f : 5.f);
+    juce::Path facePath;
+    facePath.addRoundedRectangle (face, mini ? 6.f : 19.f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (s.top).brighter (0.10f), face.getX(), face.getY(),
+                                             juce::Colour (s.bottom), face.getX(), face.getBottom(), false));
+    g.fillPath (facePath);
 
     {
         juce::Graphics::ScopedSaveState save (g);
-        g.reduceClipRegion (body);
-        paintPattern (g, r, s, mini);
+        g.reduceClipRegion (facePath);
+        paintPattern (g, face, s, mini);
 
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.20f), r.getX(), r.getY(),
-                                                 juce::Colours::white.withAlpha (0.0f), r.getX(), r.getY() + r.getHeight() * 0.45f, false));
-        g.fillRect (r.withHeight (r.getHeight() * 0.45f));
+        // Soft studio reflection across the upper half of the enclosure.
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (mini ? 0.12f : 0.19f),
+                                                 face.getX(), face.getY(),
+                                                 juce::Colours::white.withAlpha (0.0f),
+                                                 face.getX(), face.getY() + face.getHeight() * 0.43f, false));
+        g.fillRect (face.withHeight (face.getHeight() * 0.48f));
+
+        if (! mini)
+        {
+            // Fine brushed-metal grain.
+            g.setColour (juce::Colours::white.withAlpha (0.025f));
+            for (float y = face.getY() + 2.f; y < face.getBottom(); y += 4.f)
+                g.drawHorizontalLine ((int) y, face.getX() + 8.f, face.getRight() - 8.f);
+        }
     }
 
-    g.setColour (juce::Colour (s.trim));
-    g.strokePath (body, juce::PathStrokeType (mini ? 1.f : 3.f));
+    if (! mini)
+    {
+        // Raised inner lip and a hairline highlight make the casing read as a real pedal.
+        g.setColour (juce::Colours::black.withAlpha (0.28f));
+        g.strokePath (facePath, juce::PathStrokeType (4.f));
+        g.setColour (juce::Colours::white.withAlpha (0.20f));
+        g.strokePath (facePath, juce::PathStrokeType (1.f),
+                      juce::AffineTransform::translation (0.f, -1.f));
+
+        // Four recessed enclosure screws, each with a metallic head and slot.
+        const float inset = 14.f, screw = 5.2f;
+        const juce::Point<float> screws[] = {
+            { r.getX() + inset, r.getY() + inset },
+            { r.getRight() - inset, r.getY() + inset },
+            { r.getX() + inset, r.getBottom() - inset },
+            { r.getRight() - inset, r.getBottom() - inset }
+        };
+        for (auto p : screws)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.52f));
+            g.fillEllipse (p.x - screw, p.y - screw + 1.f, screw * 2.f, screw * 2.f);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xffe5e7eb), p.x - screw, p.y - screw,
+                                                     juce::Colour (0xff555a61), p.x + screw, p.y + screw, true));
+            g.fillEllipse (p.x - screw + 0.7f, p.y - screw + 0.7f, screw * 2.f - 1.4f, screw * 2.f - 1.4f);
+            g.setColour (juce::Colour (0xff34373d).withAlpha (0.9f));
+            g.drawLine (p.x - 2.2f, p.y + 2.2f, p.x + 2.2f, p.y - 2.2f, 1.1f);
+        }
+    }
+    else
+    {
+        g.setColour (juce::Colour (s.trim).withAlpha (0.9f));
+        g.strokePath (facePath, juce::PathStrokeType (0.8f));
+    }
+
+    g.setColour (juce::Colour (s.trim).withAlpha (mini ? 0.85f : 0.95f));
+    g.strokePath (body, juce::PathStrokeType (mini ? 1.f : 2.f));
 }
 } // namespace sad::ui
