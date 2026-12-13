@@ -8,7 +8,7 @@ namespace sad::ui
 class ChainView : public juce::Component
 {
 public:
-    static constexpr int kW = 206, kH = 310, kGap = 46, kPad = 60;
+    static constexpr int kW = 206, kH = 400, kGap = 46, kPad = 60;
 
     ChainView (SadAudioProcessor& p, SadLookAndFeel& l) : proc (p), laf (l)
     {

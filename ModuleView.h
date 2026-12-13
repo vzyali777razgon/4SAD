@@ -510,7 +510,16 @@ public:
         g.setColour (juce::Colour (skin.label));
         g.setFont (studioFont (11.5f, true));
         for (size_t i = 0; i < labelRects.size() && i < (size_t) knobs.size(); ++i)
+        {
+            g.setColour (juce::Colour (skin.label).withAlpha (0.82f));
+            g.setFont (studioFont (10.f, true));
             g.drawText (knobs[(int) i]->label.toUpperCase(), labelRects[i], juce::Justification::centred);
+
+            g.setColour (juce::Colour (skin.titleFill));
+            g.setFont (studioFont (10.f, true));
+            g.drawText (knobs[(int) i]->slider.getTextFromValue (knobs[(int) i]->slider.getValue()),
+                        valueRects[i], juce::Justification::centred);
+        }
 
         if (selected)
         {
@@ -550,6 +559,7 @@ public:
         }
 
         labelRects.clear();
+        valueRects.clear();
         const int n = knobs.size();
         if (n == 0) return;
 
@@ -567,10 +577,11 @@ public:
             const int rowOffset = (cols - inRow) * cellW / 2;
             const juce::Rectangle<int> cell (body.getX() + rowOffset + cx * cellW, y0 + cy * cellH, cellW, cellH);
 
-            const int d = juce::jmax (24, juce::jmin (cellW - 6, cellH - 18, 56));
+            const int d = juce::jmax (24, juce::jmin (cellW - 8, cellH - 30, 56));
             const auto knobR = juce::Rectangle<int> (d, d).withCentre ({ cell.getCentreX(), cell.getY() + d / 2 + 2 });
             knobs[i]->slider.setBounds (knobR);
-            labelRects.push_back ({ cell.getX(), knobR.getBottom() + 1, cell.getWidth(), 14 });
+            labelRects.push_back ({ cell.getX(), knobR.getBottom() + 1, cell.getWidth(), 12 });
+            valueRects.push_back ({ cell.getX(), knobR.getBottom() + 13, cell.getWidth(), 12 });
         }
     }
 
@@ -615,7 +626,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ledAtt;
     juce::OwnedArray<Knob> knobs;
     juce::OwnedArray<ComboItem> combos;
-    std::vector<juce::Rectangle<int>> labelRects;
+    std::vector<juce::Rectangle<int>> labelRects, valueRects;
     std::unique_ptr<juce::Component> topWidget;
     std::unique_ptr<juce::Component> piano;
     int topH = 0;
