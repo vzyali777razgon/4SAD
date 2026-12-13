@@ -6,6 +6,12 @@ namespace sad::ui
 // Строки с кириллицей всегда проходят через tr8 (UTF-8 -> juce::String)
 inline juce::String tr8 (const char* s) { return juce::String::fromUTF8 (s); }
 
+inline juce::Font studioFont (float height, bool bold = false)
+{
+    return juce::Font (juce::FontOptions (height).withName ("Bahnschrift")
+                                            .withStyle (bold ? "Bold" : "Regular"));
+}
+
 enum class Pattern { Plain, Studs, Piano, Bumps, Rivets, Lava, Mesh, Clouds, Spots, Grain };
 
 struct Skin
@@ -67,7 +73,7 @@ inline const Skin& skinFor (const juce::String& id)
 inline void drawChunkyText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area,
                             float height, juce::Colour fill, juce::Colour outline)
 {
-    juce::Font font (juce::FontOptions (height, juce::Font::bold));
+    juce::Font font (juce::FontOptions (height).withName ("Bahnschrift").withStyle ("Bold"));
     juce::GlyphArrangement ga;
     ga.addFittedText (font, text, area.getX(), area.getY(), area.getWidth(), area.getHeight(),
                       juce::Justification::centred, 1);

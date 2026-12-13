@@ -81,5 +81,35 @@ public:
         g.setColour (thumb);
         g.fillPath (ind, juce::AffineTransform::rotation (angle).translated (c.x, c.y));
     }
+
+    void drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
+                       int, int, int, int, juce::ComboBox& box) override
+    {
+        const auto r = juce::Rectangle<float> (0.f, 0.f, (float) width, (float) height).reduced (0.5f);
+        const auto fill = box.findColour (juce::ComboBox::backgroundColourId);
+        g.setColour (fill.brighter (isButtonDown ? 0.12f : 0.04f));
+        g.fillRoundedRectangle (r, 6.f);
+        g.setColour (box.findColour (juce::ComboBox::outlineColourId));
+        g.drawRoundedRectangle (r, 6.f, 1.f);
+
+        const float cx = r.getRight() - 11.f, cy = r.getCentreY();
+        juce::Path chevron;
+        chevron.startNewSubPath (cx - 3.5f, cy - 1.5f);
+        chevron.lineTo (cx, cy + 2.f);
+        chevron.lineTo (cx + 3.5f, cy - 1.5f);
+        g.setColour (box.findColour (juce::ComboBox::arrowColourId).withAlpha (0.85f));
+        g.strokePath (chevron, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+    }
+
+    void drawLabel (juce::Graphics& g, juce::Label& label) override
+    {
+        g.setColour (label.findColour (juce::Label::textColourId));
+        g.setFont (juce::Font (juce::FontOptions (label.getFont().getHeight())
+                              .withName ("Bahnschrift").withStyle ("SemiBold")));
+        g.drawFittedText (label.getText(), label.getLocalBounds().reduced (2),
+                          label.getJustificationType(), 1,
+                          label.getMinimumHorizontalScale());
+    }
 };
 } // namespace sad::ui

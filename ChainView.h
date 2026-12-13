@@ -67,7 +67,7 @@ public:
         if (n == 0)
         {
             g.setColour (juce::Colours::white.withAlpha (0.4f));
-            g.setFont (juce::Font (juce::FontOptions (16.f)));
+            g.setFont (studioFont (16.f));
             g.drawText (tr8 ("Цепочка пуста. Нажми + внизу, чтобы добавить модуль"), getLocalBounds(), juce::Justification::centred);
             return;
         }
@@ -257,13 +257,13 @@ public:
     {
         g.fillAll (juce::Colour (0xff262628));
         g.setColour (juce::Colours::white);
-        g.setFont (juce::Font (juce::FontOptions (16.f, juce::Font::bold)));
+        g.setFont (studioFont (16.f, true));
         g.drawText (tr8 ("Добавить модуль"), 16, 12, getWidth() - 32, 24, juce::Justification::centredLeft);
 
         if (pool.empty())
         {
             g.setColour (juce::Colours::white.withAlpha (0.5f));
-            g.setFont (juce::Font (juce::FontOptions (14.f)));
+            g.setFont (studioFont (14.f));
             g.drawText (tr8 ("Все модули уже в цепочке"), getLocalBounds().withTrimmedTop (40), juce::Justification::centred);
             return;
         }
@@ -278,7 +278,7 @@ public:
             drawChunkyText (g, tr8 (sk.title), art.removeFromTop (art.getHeight() * 0.4f), 12.f,
                             juce::Colour (sk.titleFill), juce::Colour (sk.titleOutline));
             g.setColour (juce::Colours::white.withAlpha (0.7f));
-            g.setFont (juce::Font (juce::FontOptions (12.f)));
+            g.setFont (studioFont (12.f));
             g.drawText (m.getName(), cell.withTrimmedTop (cell.getHeight() - 20.f), juce::Justification::centred);
         }
     }

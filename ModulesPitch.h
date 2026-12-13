@@ -48,17 +48,22 @@ public:
 
     void prepare (const juce::dsp::ProcessSpec& s) override
     {
+        sampleRate = s.sampleRate;
         engine.prepare (s.sampleRate);
         lastNote = lastKey = lastScale = -1;
-        humanPhase = vibrPhase = 0.f;
+        smoothedMidi = 0.f;
+        hasSmoothedMidi = false;
     }
     void reset() override
     {
         engine.reset();
         lastNote = lastKey = lastScale = -1;
-        humanPhase = vibrPhase = 0.f;
+        smoothedMidi = 0.f;
+        hasSmoothedMidi = false;
         uiConfidence.store (0.f);
         uiCents.store (0.f);
+        uiMidi.store (0.f);
+        uiTarget.store (-1);
     }
     int getLatency() const override { return engine.getLatency(); }
 
@@ -72,10 +77,9 @@ public:
         const float tau = juce::jmax (0.0005f, speed->load() * 0.001f);
         const float human = humanize->load() * 0.01f;
         const float vibr = vibrato->load() * 0.01f;
-        humanPhase += 0.0026f;
-        if (humanPhase >= 1.f) humanPhase -= 1.f;
-        vibrPhase += 0.0062f;
-        if (vibrPhase >= 1.f) vibrPhase -= 1.f;
+        const float frameSeconds = 128.f * (float) juce::jmax (1, (int) std::lround (sampleRate / 24000.0))
+                                 / (float) sampleRate;
+        const float baselineCoef = 1.f - std::exp (-frameSeconds / 0.12f);
 
         engine.setMix (1.f);
         engine.setApplyUnvoiced (false);
@@ -90,10 +94,19 @@ public:
                 uiTarget.store (-1);
                 uiCents.store (0.f);
                 uiConfidence.store (0.f);
+                hasSmoothedMidi = false;
+                lastNote = -1;
                 return t;
             }
 
             const float midi = 69.f + 12.f * std::log2 (f / refHz);
+            if (! hasSmoothedMidi)
+            {
+                smoothedMidi = midi;
+                hasSmoothedMidi = true;
+            }
+            const float vibratoDeviation = midi - smoothedMidi;
+            smoothedMidi += baselineCoef * vibratoDeviation;
             if (k != lastKey || scaleIndex != lastScale)
             {
                 lastNote = -1;
@@ -114,17 +127,15 @@ public:
                 lastNote = note;
             }
 
-            float cents = ((float) note - midi) * 100.f;
-            const float humanLfo = std::sin (2.f * kPi * humanPhase) * (18.f * human);
-            const float vibratoCents = std::sin (2.f * kPi * vibrPhase) * (42.f * vibr);
-            cents += humanLfo + vibratoCents;
-            const float correction = juce::jlimit (-100.f, 100.f, cents);
-            const float full = std::pow (2.f, correction / 1200.f);
+            float cents = ((float) note - midi) * 100.f + vibratoDeviation * 100.f * vibr;
+            const float deadZone = human * 18.f;
+            const float correction = std::copysign (juce::jmax (0.f, std::abs (cents) - deadZone), cents);
+            const float full = std::pow (2.f, juce::jlimit (-100.f, 100.f, correction) / 1200.f);
             t.ratio = std::pow (full, amt);
             t.tauSec = tau;
             uiMidi.store (midi);
             uiTarget.store (note);
-            uiCents.store (cents);
+            uiCents.store (correction * amt);
             uiConfidence.store (engine.getConfidence());
             return t;
         });
@@ -133,7 +144,9 @@ public:
 private:
     PitchEngine engine;
     int lastNote = -1, lastKey = -1, lastScale = -1;
-    float humanPhase = 0.f, vibrPhase = 0.f;
+    double sampleRate = 44100.0;
+    float smoothedMidi = 0.f;
+    bool hasSmoothedMidi = false;
     Param key = nullptr, scale = nullptr, speed = nullptr, amount = nullptr, ref = nullptr;
     Param humanize = nullptr, vibrato = nullptr;
 };

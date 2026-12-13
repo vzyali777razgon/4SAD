@@ -9,6 +9,11 @@
     cmake -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
 
+Проверка детектора и сдвига Tune на синусоидальных сигналах:
+    cmake -B build -DCMAKE_BUILD_TYPE=Release -D4SAD_BUILD_TESTS=ON
+    cmake --build build --target PitchEngineTests
+    ctest --test-dir build --output-on-failure
+
 ## Интерфейс
 - Лента модулей-педалей с кабелями. Тянешь педаль мышкой, чтобы поменять порядок.
 - Клик по педали выделяет её, корзина убирает выбранную, плюс добавляет любой модуль из списка.

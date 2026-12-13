@@ -29,8 +29,8 @@ public:
         d0 = (double) latency;
         dec = juce::jmax (1, (int) std::lround (sr / 24000.0));
         detRate = sr / (double) dec;
-        minLag = juce::jmax (8, (int) std::floor (detRate / 800.0));
-        maxLag = (int) std::ceil (detRate / 70.0);
+        minLag = juce::jmax (8, (int) std::floor (detRate / 1100.0));
+        maxLag = (int) std::ceil (detRate / 55.0);
         ring.assign (4096, 0.f);
         scratch.assign ((size_t) (win + maxLag + 4), 0.f);
         diff.assign ((size_t) maxLag + 2, 0.f);
@@ -78,7 +78,7 @@ public:
                 targetLog = std::log (juce::jlimit (0.25f, 4.f, t.ratio));
                 smoothCoef = 1.f - std::exp (-1.f / (juce::jmax (0.0002f, t.tauSec) * (float) sampleRate));
                 if (voiced && freq > 0.f)
-                    periodSamples = juce::jlimit (sampleRate / 900.0, sampleRate / 65.0, sampleRate / (double) freq);
+                    periodSamples = juce::jlimit (sampleRate / 1100.0, sampleRate / 55.0, sampleRate / (double) freq);
             }
 
             curLog += (targetLog - curLog) * smoothCoef;
@@ -288,15 +288,18 @@ private:
                 float t = (float) est;
                 const float a = cmnd[(size_t) est - 1], bq = cmnd[(size_t) est], c = cmnd[(size_t) est + 1];
                 const float den = a - 2.f * bq + c;
-                if (std::abs (den) > 1.0e-9f) t += 0.5f * (a - c) / den;
+                if (std::abs (den) > 1.0e-9f)
+                    t += juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / den);
                 if (t > 1.f)
                 {
                     f = (float) (detRate / (double) t);
-                    found = f > 60.f && f < 1000.f;
+                    found = f >= 55.f && f <= 1100.f;
                     confidence = juce::jlimit (0.f, 1.f, 1.f - juce::jmax (0.f, bq));
                 }
             }
         }
+        if (! found)
+            confidence *= 0.72f;
 
         // защита от внезапных скачков (больше ~5 полутонов) пока голос уже ведётся
         if (found && voiced && freq > 0.f && std::abs (std::log2 (f / freq)) > 0.4f)
@@ -312,10 +315,19 @@ private:
             miss = 0;
             hist[4] = hist[3]; hist[3] = hist[2]; hist[2] = hist[1]; hist[1] = hist[0]; hist[0] = std::log2 (f);
             nHist = juce::jmin (5, nHist + 1);
-            std::array<float, 5> ordered {};
-            for (int h = 0; h < nHist; ++h) ordered[(size_t) h] = hist[(size_t) h];
-            std::sort (ordered.begin(), ordered.begin() + nHist);
-            const float med = ordered[(size_t) (nHist / 2)];
+            float ordered[5] {};
+            for (int h = 0; h < nHist; ++h)
+            {
+                const float value = hist[(size_t) h];
+                int insertAt = h;
+                while (insertAt > 0 && ordered[insertAt - 1] > value)
+                {
+                    ordered[insertAt] = ordered[insertAt - 1];
+                    --insertAt;
+                }
+                ordered[insertAt] = value;
+            }
+            const float med = ordered[nHist / 2];
             freq = std::pow (2.f, med);
             voiced = true;
         }

@@ -239,7 +239,7 @@ public:
         g.drawRoundedRectangle (r.reduced (0.5f), 8.f, 1.5f);
 
         g.setColour (juce::Colour (0xffffa31a).withAlpha (0.8f));
-        g.setFont (juce::Font (juce::FontOptions (9.f, juce::Font::bold)));
+        g.setFont (studioFont (9.f, true));
         g.drawText ("GAIN REDUCTION", r.reduced (8.f, 2.f).withHeight (12.f), juce::Justification::centredLeft);
 
         const auto bar = r.reduced (8.f, 0.f).withTrimmedTop (r.getHeight() * 0.5f).withTrimmedBottom (6.f);
@@ -248,7 +248,7 @@ public:
         g.setColour (juce::Colour (0xffffa31a));
         g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.f, 1.f, shown / 20.f)), 3.f);
 
-        g.setFont (juce::Font (juce::FontOptions (12.f, juce::Font::bold)));
+        g.setFont (studioFont (12.f, true));
         g.drawText (juce::String (shown, 1), r.reduced (8.f, 2.f).withHeight (14.f), juce::Justification::centredRight);
     }
 
@@ -283,27 +283,37 @@ public:
         g.setColour (juce::Colour (0xff3a3020));
         g.drawRoundedRectangle (r.reduced (0.5f), 8.f, 1.5f);
 
-        g.setColour (juce::Colour (0xfff0c46a));
+        g.setColour (juce::Colour (0xffd9ceff));
         if (midi <= 0.f)
         {
-            g.setFont (juce::Font (juce::FontOptions (22.f, juce::Font::bold)));
+            g.setFont (studioFont (22.f, true));
             g.drawText ("-", r, juce::Justification::centred);
             return;
         }
 
-        g.setFont (juce::Font (juce::FontOptions (24.f, juce::Font::bold)));
-        g.drawText (noteName (juce::roundToInt (midi)), r.removeFromLeft (r.getWidth() * 0.45f), juce::Justification::centred);
+        auto text = r.withTrimmedBottom (10.f).reduced (8.f, 0.f);
+        auto noteArea = text.removeFromLeft (text.getWidth() * 0.38f);
+        g.setFont (studioFont (24.f, true));
+        g.drawText (noteName (juce::roundToInt (midi)), noteArea, juce::Justification::centredLeft);
 
-        g.setFont (juce::Font (juce::FontOptions (12.f, juce::Font::bold)));
-        const float cents = (target >= 0) ? ((float) target - midi) * 100.f : 0.f;
-        g.drawText ("-> " + noteName (target) + "  " + juce::String (cents, 0) + " ct", r, juce::Justification::centredLeft);
+        g.setFont (studioFont (12.f, true));
+        g.drawText ("TARGET  " + noteName (target), text.removeFromTop (17.f), juce::Justification::centredLeft);
+        g.setFont (studioFont (10.f));
+        g.setColour (juce::Colour (0xffaeb2c2));
+        g.drawText (juce::String (correction, 0) + " ct correction", text, juce::Justification::centredLeft);
 
-        const auto bar = r.removeFromBottom (5.f).reduced (8.f, 0.f);
-        g.setColour (juce::Colour (0xff2a2418));
-        g.fillRoundedRectangle (bar, 2.f);
+        auto meter = r.withTrimmedTop (r.getHeight() - 7.f).reduced (8.f, 1.f);
+        g.setColour (juce::Colour (0xff24232d));
+        g.fillRoundedRectangle (meter, 2.f);
+        const float zeroX = meter.getX() + meter.getWidth() * 0.5f;
+        g.setColour (juce::Colour (0xff676276));
+        g.drawVerticalLine ((int) zeroX, meter.getY(), meter.getBottom());
+        const float position = zeroX + juce::jlimit (-50.f, 50.f, correction) * meter.getWidth() / 100.f;
+        g.setColour (juce::Colour (0xffb794ff));
+        g.fillEllipse (position - 2.5f, meter.getY() - 1.f, 5.f, meter.getHeight() + 2.f);
         g.setColour (confidence > 0.7f ? juce::Colour (0xff66e9a6) :
                       confidence > 0.35f ? juce::Colour (0xfff0c46a) : juce::Colour (0xffcc4d67));
-        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.f, 1.f, confidence)), 2.f);
+        g.drawRoundedRectangle (r.reduced (0.5f), 8.f, 1.5f);
     }
 
 private:
@@ -319,13 +329,21 @@ private:
         const float m = tune.uiMidi.load();
         const int t = tune.uiTarget.load();
         const float c = tune.uiConfidence.load();
-        if (m != midi || t != target || c != confidence) { midi = m; target = t; confidence = c; repaint(); }
+        const float ct = tune.uiCents.load();
+        if (m != midi || t != target || c != confidence || ct != correction)
+        {
+            midi = m;
+            target = t;
+            confidence = c;
+            correction = ct;
+            repaint();
+        }
     }
 
     SadTune& tune;
     float midi = 0.f;
     int target = -1;
-    float confidence = 0.f;
+    float confidence = 0.f, correction = 0.f;
 };
 
 //==============================================================================
@@ -490,7 +508,7 @@ public:
                         juce::Colour (skin.titleFill), juce::Colour (skin.titleOutline));
 
         g.setColour (juce::Colour (skin.label));
-        g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+        g.setFont (studioFont (11.5f, true));
         for (size_t i = 0; i < labelRects.size() && i < (size_t) knobs.size(); ++i)
             g.drawText (knobs[(int) i]->label.toUpperCase(), labelRects[i], juce::Justification::centred);
 

@@ -47,3 +47,20 @@ target_link_libraries(SadPlugin
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+option(4SAD_BUILD_TESTS "Build focused DSP verification tests" OFF)
+if (4SAD_BUILD_TESTS)
+    enable_testing()
+    add_executable(PitchEngineTests tests/PitchEngineTests.cpp)
+    target_include_directories(PitchEngineTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(PitchEngineTests PRIVATE
+        JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
+        JUCE_USE_CURL=0
+        JUCE_WEB_BROWSER=0)
+    target_link_libraries(PitchEngineTests
+        PRIVATE
+            juce::juce_audio_basics
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+    add_test(NAME PitchEngineTests COMMAND PitchEngineTests)
+endif()

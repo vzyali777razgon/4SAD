@@ -35,7 +35,8 @@ SadAudioProcessorEditor::SadAudioProcessorEditor (SadAudioProcessor& p)
     hint.setText (defaultHint, juce::dontSendNotification);
     hint.setJustificationType (juce::Justification::centred);
     hint.setColour (juce::Label::textColourId, juce::Colour (0xff8a8a92));
-    hint.setFont (juce::Font (juce::FontOptions (14.f)));
+    hint.setFont (studioFont (14.f));
+    hint.setLookAndFeel (&laf);
     hint.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (hint);
 
@@ -49,6 +50,7 @@ SadAudioProcessorEditor::SadAudioProcessorEditor (SadAudioProcessor& p)
 SadAudioProcessorEditor::~SadAudioProcessorEditor()
 {
     stopTimer();
+    hint.setLookAndFeel (nullptr);
 }
 
 void SadAudioProcessorEditor::timerCallback()
@@ -141,19 +143,19 @@ void SadAudioProcessorEditor::paint (juce::Graphics& g)
 
     drawChunkyText (g, "4SAD", { 18.f, 8.f, 120.f, 46.f }, 38.f, juce::Colour (0xffb794ff), juce::Colour (0xff3b1d8a));
     g.setColour (juce::Colour (0xff8a8a92));
-    g.setFont (juce::Font (juce::FontOptions (10.f, juce::Font::bold)));
+    g.setFont (studioFont (10.f, true));
     g.drawText ("VOCAL PROCESSOR", 150, 21, 160, 16, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xffc9b5ff));
-    g.setFont (juce::Font (juce::FontOptions (8.f, juce::Font::bold)));
-    g.drawText ("NEURAL VOICE ENGINE", 150, 39, 170, 12, juce::Justification::centredLeft);
-    g.setFont (juce::Font (juce::FontOptions (9.f)));
+    g.setFont (studioFont (8.f, true));
+    g.drawText ("VOCAL SIGNAL LAB", 150, 39, 170, 12, juce::Justification::centredLeft);
+    g.setFont (studioFont (9.f));
     g.drawText ("SIGNAL CHAIN", 22, 72, 120, 16, juce::Justification::centredLeft);
 
     // измерители IN и OUT
     auto drawMeter = [&] (juce::Rectangle<float> r, float level, const char* name)
     {
         g.setColour (juce::Colour (0xff8a8a92));
-        g.setFont (juce::Font (juce::FontOptions (10.f, juce::Font::bold)));
+        g.setFont (studioFont (10.f, true));
         g.drawText (name, r.removeFromLeft (26.f), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xff2a2a2e));
         g.fillRoundedRectangle (r, 3.f);
@@ -171,7 +173,7 @@ void SadAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff6a6b72));
     g.drawRoundedRectangle (pill, 20.f, 1.f);
     g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (juce::FontOptions (15.f, juce::Font::bold)));
+    g.setFont (studioFont (15.f, true));
     g.drawText ("INIT  /  VOCAL CHAIN", pill.withTrimmedLeft (40.f).withTrimmedRight (40.f), juce::Justification::centred);
 }
 
