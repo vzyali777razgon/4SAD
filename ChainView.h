@@ -12,8 +12,8 @@ public:
 
     ChainView (SadAudioProcessor& p, SadLookAndFeel& l) : proc (p), laf (l)
     {
-        for (int pos = 0; pos < proc.rack.chainSize(); ++pos)
-            addView (proc.rack.orderAt (pos));
+        for (const int moduleIndex : proc.rack.orderSnapshot())
+            addView (moduleIndex);
     }
 
     std::function<void()> onViewChanged;

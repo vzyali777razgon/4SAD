@@ -40,14 +40,23 @@ public:
         ref    = a.getRawParameterValue ("tune_ref");
     }
 
-    void prepare (const juce::dsp::ProcessSpec& s) override { engine.prepare (s.sampleRate); lastNote = -1; }
-    void reset() override { engine.reset(); lastNote = -1; }
+    void prepare (const juce::dsp::ProcessSpec& s) override
+    {
+        engine.prepare (s.sampleRate);
+        lastNote = lastKey = lastScale = -1;
+    }
+    void reset() override
+    {
+        engine.reset();
+        lastNote = lastKey = lastScale = -1;
+    }
     int getLatency() const override { return engine.getLatency(); }
 
     void process (juce::AudioBuffer<float>& b) override
     {
         const int k = (int) key->load();
-        const int mask = scaleMask ((int) scale->load());
+        const int scaleIndex = (int) scale->load();
+        const int mask = scaleMask (scaleIndex);
         const float refHz = ref->load();
         const float amt = amount->load() * 0.01f;
         const float tau = juce::jmax (0.0005f, speed->load() * 0.001f);
@@ -67,6 +76,12 @@ public:
             }
 
             const float midi = 69.f + 12.f * std::log2 (f / refHz);
+            if (k != lastKey || scaleIndex != lastScale)
+            {
+                lastNote = -1;
+                lastKey = k;
+                lastScale = scaleIndex;
+            }
             int note = lastNote;
             if (note < 0 || std::abs (midi - (float) note) > 0.7f)
             {
@@ -92,7 +107,7 @@ public:
 
 private:
     PitchEngine engine;
-    int lastNote = -1;
+    int lastNote = -1, lastKey = -1, lastScale = -1;
     Param key = nullptr, scale = nullptr, speed = nullptr, amount = nullptr, ref = nullptr;
 };
 

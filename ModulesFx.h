@@ -92,11 +92,11 @@ public:
 
     void addParameters (Layout& l) override
     {
-        addFloat (l, "cheq_hpf",  "ChEQ HPF",     20.f, 350.f, 1.f, 20.f, " Hz");
+        addLogFloat (l, "cheq_hpf",  "ChEQ HPF",     20.f, 350.f, 1.f, 20.f, " Hz");
         addFloat (l, "cheq_lf",   "ChEQ LF",     -12.f, 12.f, 0.1f, 0.f, " dB");
-        addFloat (l, "cheq_lmff", "ChEQ LMF Hz", 200.f, 2500.f, 1.f, 600.f, " Hz");
+        addLogFloat (l, "cheq_lmff", "ChEQ LMF Hz", 200.f, 2500.f, 1.f, 600.f, " Hz");
         addFloat (l, "cheq_lmf",  "ChEQ LMF",    -12.f, 12.f, 0.1f, 0.f, " dB");
-        addFloat (l, "cheq_hmff", "ChEQ HMF Hz", 600.f, 7000.f, 1.f, 3000.f, " Hz");
+        addLogFloat (l, "cheq_hmff", "ChEQ HMF Hz", 600.f, 7000.f, 1.f, 3000.f, " Hz");
         addFloat (l, "cheq_hmf",  "ChEQ HMF",    -12.f, 12.f, 0.1f, 0.f, " dB");
         addFloat (l, "cheq_hf",   "ChEQ HF",     -12.f, 12.f, 0.1f, 0.f, " dB");
     }
@@ -121,11 +121,11 @@ public:
         float v[7];
         for (int i = 0; i < 7; ++i) v[i] = p[i]->load();
 
-        if (v[0] != last[0]) *hpf.state = *Coeffs::makeHighPass (sr, juce::jmax (20.f, v[0]), 0.707f);
-        if (v[1] != last[1]) *lf.state  = *Coeffs::makeLowShelf (sr, 100.f, 0.707f, dB (v[1]));
-        if (v[2] != last[2] || v[3] != last[3]) *lmf.state = *Coeffs::makePeakFilter (sr, v[2], 0.9f, dB (v[3]));
-        if (v[4] != last[4] || v[5] != last[5]) *hmf.state = *Coeffs::makePeakFilter (sr, v[4], 0.9f, dB (v[5]));
-        if (v[6] != last[6]) *hf.state  = *Coeffs::makeHighShelf (sr, 8000.f, 0.707f, dB (v[6]));
+        if (v[0] != last[0]) *hpf.state = *Coeffs::makeHighPass (sr, clampFrequency (juce::jmax (20.f, v[0]), sr), 0.707f);
+        if (v[1] != last[1]) *lf.state  = *Coeffs::makeLowShelf (sr, clampFrequency (100.f, sr), 0.707f, dB (v[1]));
+        if (v[2] != last[2] || v[3] != last[3]) *lmf.state = *Coeffs::makePeakFilter (sr, clampFrequency (v[2], sr), 0.9f, dB (v[3]));
+        if (v[4] != last[4] || v[5] != last[5]) *hmf.state = *Coeffs::makePeakFilter (sr, clampFrequency (v[4], sr), 0.9f, dB (v[5]));
+        if (v[6] != last[6]) *hf.state  = *Coeffs::makeHighShelf (sr, clampFrequency (8000.f, sr), 0.707f, dB (v[6]));
         for (int i = 0; i < 7; ++i) last[i] = v[i];
 
         juce::dsp::AudioBlock<float> block (b);
@@ -156,7 +156,7 @@ public:
     {
         addChoice (l, "deess_mode", "DeEss Mode", { "Split", "Wide" }, 0);
         addFloat (l, "deess_amount", "DeEss Amount", 0.f, 100.f, 1.f, 55.f, " %");
-        addFloat (l, "deess_freq",   "DeEss Freq", 3000.f, 12000.f, 10.f, 6500.f, " Hz");
+        addLogFloat (l, "deess_freq",   "DeEss Freq", 3000.f, 12000.f, 10.f, 6500.f, " Hz");
         addFloat (l, "deess_mix",    "DeEss Mix", 0.f, 100.f, 1.f, 100.f, " %");
     }
 
@@ -172,7 +172,7 @@ public:
     {
         sr = s.sampleRate;
         hp.prepare (s);
-        scratch.setSize ((int) s.numChannels, (int) s.maximumBlockSize);
+        scratch.setSize ((int) s.numChannels, juce::jmax (1, (int) s.maximumBlockSize));
         lastFreq = -1.f;
         reset();
     }
@@ -182,18 +182,13 @@ public:
     void process (juce::AudioBuffer<float>& b) override
     {
         const int n = b.getNumSamples(), chs = b.getNumChannels();
-        if (scratch.getNumSamples() < n || scratch.getNumChannels() < chs)
-            scratch.setSize (chs, n, false, false, true);
-        for (int c = 0; c < chs; ++c) scratch.copyFrom (c, 0, b, c, 0, n);
+        const int capacity = scratch.getNumSamples();
+        jassert (chs <= scratch.getNumChannels());
 
         const float f = freq->load();
-        if (f != lastFreq) { *hp.state = *Coeffs::makeHighPass (sr, f, 0.707f); lastFreq = f; }
+        if (f != lastFreq) { *hp.state = *Coeffs::makeHighPass (sr, clampFrequency (f, sr), 0.707f); lastFreq = f; }
 
         juce::dsp::AudioBlock<float> whole (scratch);
-        auto sub = whole.getSubBlock (0, (size_t) n);
-        juce::dsp::ProcessContextReplacing<float> ctx (sub);
-        hp.process (ctx);
-
         const float s = (float) sr, am = amount->load() * 0.01f, m = mix->load() * 0.01f;
         const bool wide = mode->load() > 0.5f;
         const float thrR = 0.55f - 0.45f * am;
@@ -201,36 +196,47 @@ public:
         const float aE = 1.f - std::exp (-1.f / (0.002f * s)), rE = 1.f - std::exp (-1.f / (0.05f * s));
         const float aG = 1.f - std::exp (-1.f / (0.001f * s)), rG = 1.f - std::exp (-1.f / (0.06f * s));
 
-        for (int i = 0; i < n; ++i)
+        for (int start = 0; start < n; start += capacity)
         {
-            float hpPower = 0.f, fullPower = 0.f;
+            const int count = juce::jmin (capacity, n - start);
             for (int c = 0; c < chs; ++c)
-            {
-                const float h = scratch.getReadPointer (c)[i];
-                const float x = b.getReadPointer (c)[i];
-                hpPower += h * h;
-                fullPower += x * x;
-            }
-            const float invChannels = 1.f / (float) juce::jmax (1, chs);
-            const float hpLevel = std::sqrt (hpPower * invChannels);
-            const float fullLevel = std::sqrt (fullPower * invChannels);
-            envHp   += (hpLevel   > envHp   ? aE : rE) * (hpLevel   - envHp);
-            envFull += (fullLevel > envFull ? aE : rE) * (fullLevel - envFull);
+                scratch.copyFrom (c, 0, b, c, start, count);
 
-            float target = 1.f;
-            if (envFull > 1.0e-4f)
-            {
-                const float r = envHp / envFull;
-                if (r > thrR) target = juce::jmax (minG, thrR / r);
-            }
-            gSm += (target - gSm) * (target < gSm ? aG : rG);
+            auto sub = whole.getSubBlock (0, (size_t) count);
+            juce::dsp::ProcessContextReplacing<float> ctx (sub);
+            hp.process (ctx);
 
-            for (int c = 0; c < chs; ++c)
+            for (int i = 0; i < count; ++i)
             {
-                const float x = b.getReadPointer (c)[i];
-                const float h = scratch.getReadPointer (c)[i];
-                const float y = wide ? x * gSm : x - h + h * gSm;
-                b.getWritePointer (c)[i] = x + m * (y - x);
+                float hpPower = 0.f, fullPower = 0.f;
+                for (int c = 0; c < chs; ++c)
+                {
+                    const float h = scratch.getReadPointer (c)[i];
+                    const float x = b.getReadPointer (c)[start + i];
+                    hpPower += h * h;
+                    fullPower += x * x;
+                }
+                const float invChannels = 1.f / (float) juce::jmax (1, chs);
+                const float hpLevel = std::sqrt (hpPower * invChannels);
+                const float fullLevel = std::sqrt (fullPower * invChannels);
+                envHp   += (hpLevel   > envHp   ? aE : rE) * (hpLevel   - envHp);
+                envFull += (fullLevel > envFull ? aE : rE) * (fullLevel - envFull);
+
+                float target = 1.f;
+                if (envFull > 1.0e-4f)
+                {
+                    const float r = envHp / envFull;
+                    if (r > thrR) target = juce::jmax (minG, thrR / r);
+                }
+                gSm += (target - gSm) * (target < gSm ? aG : rG);
+
+                for (int c = 0; c < chs; ++c)
+                {
+                    const float x = b.getReadPointer (c)[start + i];
+                    const float h = scratch.getReadPointer (c)[i];
+                    const float y = wide ? x * gSm : x - h + h * gSm;
+                    b.getWritePointer (c)[start + i] = x + m * (y - x);
+                }
             }
         }
     }
@@ -282,7 +288,8 @@ public:
         const float gL = std::cos ((rot + 1.f) * kPi * 0.25f) * 1.41421356f;
         const float gR = std::sin ((rot + 1.f) * kPi * 0.25f) * 1.41421356f;
         const bool cutOn = cut->load() > 25.f;
-        const float a = 1.f - std::exp (-2.f * kPi * cut->load() / (float) sr);
+        const float cutoff = clampFrequency (cut->load(), sr);
+        const float a = 1.f - std::exp (-2.f * kPi * cutoff / (float) sr);
 
         auto* L = b.getWritePointer (0);
         auto* R = b.getWritePointer (1);
@@ -316,11 +323,11 @@ public:
     {
         addChoice (l, "delay_sync", "Delay Sync", { "Free", "1/2", "1/4", "1/8", "1/16", "1/4D", "1/8D", "1/8T" }, 2);
         addChoice (l, "delay_mode", "Delay Mode", { "Stereo", "Ping-Pong" }, 0);
-        addFloat (l, "delay_time", "Delay Time",   1.f, 1500.f, 1.f, 350.f, " ms");
+        addLogFloat (l, "delay_time", "Delay Time",   1.f, 1500.f, 1.f, 350.f, " ms");
         addFloat (l, "delay_fb",   "Delay Repeats", 0.f, 95.f, 1.f, 35.f, " %");
         addFloat (l, "delay_mix",  "Delay Mix",     0.f, 100.f, 1.f, 22.f, " %");
-        addFloat (l, "delay_lo",   "Delay Lo Cut",  20.f, 2000.f, 1.f, 120.f, " Hz");
-        addFloat (l, "delay_hi",   "Delay Hi Cut",  1000.f, 20000.f, 10.f, 9000.f, " Hz");
+        addLogFloat (l, "delay_lo",   "Delay Lo Cut",  20.f, 2000.f, 1.f, 120.f, " Hz");
+        addLogFloat (l, "delay_hi",   "Delay Hi Cut",  1000.f, 20000.f, 10.f, 9000.f, " Hz");
     }
 
     void attach (Apvts& a) override
@@ -426,7 +433,7 @@ public:
         addFloat (l, "reverb_size",  "Reverb Size",  0.f, 100.f, 1.f, 50.f, " %");
         addFloat (l, "reverb_decay", "Reverb Decay", 0.f, 100.f, 1.f, 50.f, " %");
         addFloat (l, "reverb_pre",   "Reverb Pre",   0.f, 100.f, 1.f, 15.f, " ms");
-        addFloat (l, "reverb_hicut", "Reverb Hi Cut", 2000.f, 20000.f, 10.f, 11000.f, " Hz");
+        addLogFloat (l, "reverb_hicut", "Reverb Hi Cut", 2000.f, 20000.f, 10.f, 11000.f, " Hz");
         addFloat (l, "reverb_mod",   "Reverb Mod",   0.f, 100.f, 1.f, 35.f, " %");
         addFloat (l, "reverb_mix",   "Reverb Mix",   0.f, 100.f, 1.f, 16.f, " %");
     }
@@ -584,7 +591,7 @@ public:
     SadChorus() : Module ("SadChorus", "chorus") {}
     void addParameters (Layout& l) override
     {
-        addFloat (l, "chorus_rate",  "Chorus Rate",  0.05f, 5.f, 0.01f, 0.6f, " Hz");
+        addLogFloat (l, "chorus_rate",  "Chorus Rate",  0.05f, 5.f, 0.01f, 0.6f, " Hz");
         addFloat (l, "chorus_depth", "Chorus Depth", 0.f, 100.f, 1.f, 50.f, " %");
         addFloat (l, "chorus_mix",   "Chorus Mix",   0.f, 100.f, 1.f, 40.f, " %");
     }
@@ -610,7 +617,7 @@ public:
     SadFlanger() : Module ("SadFlanger", "flanger") {}
     void addParameters (Layout& l) override
     {
-        addFloat (l, "flanger_rate",  "Flanger Rate",  0.05f, 5.f, 0.01f, 0.3f, " Hz");
+        addLogFloat (l, "flanger_rate",  "Flanger Rate",  0.05f, 5.f, 0.01f, 0.3f, " Hz");
         addFloat (l, "flanger_depth", "Flanger Depth", 0.f, 100.f, 1.f, 60.f, " %");
         addFloat (l, "flanger_fb",    "Flanger Feedback", -90.f, 90.f, 1.f, 45.f, " %");
         addFloat (l, "flanger_mix",   "Flanger Mix",   0.f, 100.f, 1.f, 50.f, " %");
@@ -638,7 +645,7 @@ public:
     SadFlangus() : Module ("SadFlangus", "flangus") {}
     void addParameters (Layout& l) override
     {
-        addFloat (l, "flangus_rate",  "Flangus Rate",  0.05f, 5.f, 0.01f, 0.45f, " Hz");
+        addLogFloat (l, "flangus_rate",  "Flangus Rate",  0.05f, 5.f, 0.01f, 0.45f, " Hz");
         addFloat (l, "flangus_depth", "Flangus Depth", 0.f, 100.f, 1.f, 55.f, " %");
         addFloat (l, "flangus_mix",   "Flangus Mix",   0.f, 100.f, 1.f, 45.f, " %");
     }
@@ -666,9 +673,9 @@ public:
     SadPhaser() : Module ("SadPhaser", "phaser") {}
     void addParameters (Layout& l) override
     {
-        addFloat (l, "phaser_rate",  "Phaser Rate",  0.05f, 5.f, 0.01f, 0.4f, " Hz");
+        addLogFloat (l, "phaser_rate",  "Phaser Rate",  0.05f, 5.f, 0.01f, 0.4f, " Hz");
         addFloat (l, "phaser_depth", "Phaser Depth", 0.f, 100.f, 1.f, 60.f, " %");
-        addFloat (l, "phaser_freq",  "Phaser Center", 200.f, 4000.f, 1.f, 900.f, " Hz");
+        addLogFloat (l, "phaser_freq",  "Phaser Center", 200.f, 4000.f, 1.f, 900.f, " Hz");
         addFloat (l, "phaser_fb",    "Phaser Feedback", -90.f, 90.f, 1.f, 30.f, " %");
         addFloat (l, "phaser_mix",   "Phaser Mix",   0.f, 100.f, 1.f, 40.f, " %");
     }
@@ -680,13 +687,14 @@ public:
     }
     void prepare (const juce::dsp::ProcessSpec& s) override
     {
+        sr = s.sampleRate;
         phaser.prepare (s);
         phaser.setCentreFrequency (900.f);
     }
     void reset() override { phaser.reset(); }
     void process (juce::AudioBuffer<float>& b) override
     {
-        phaser.setCentreFrequency (freq->load());
+        phaser.setCentreFrequency (clampFrequency (freq->load(), sr));
         phaser.setRate (rate->load());
         phaser.setDepth (depth->load() * 0.01f);
         phaser.setFeedback (fb->load() * 0.01f);
@@ -697,6 +705,7 @@ public:
     }
 private:
     juce::dsp::Phaser<float> phaser;
+    double sr = 44100.0;
     Param rate = nullptr, depth = nullptr, fb = nullptr, mix = nullptr, freq = nullptr;
 };
 
@@ -711,7 +720,7 @@ public:
     {
         addChoice (l, "doubler_voices", "Doubler Voices", { "2", "4" }, 0);
         addFloat (l, "doubler_detune", "Doubler Detune", 0.f, 40.f, 0.1f, 12.f, " ct");
-        addFloat (l, "doubler_delay",  "Doubler Delay",  5.f, 50.f, 0.1f, 22.f, " ms");
+        addLogFloat (l, "doubler_delay",  "Doubler Delay",  5.f, 50.f, 0.1f, 22.f, " ms");
         addFloat (l, "doubler_width",  "Doubler Width",  0.f, 100.f, 1.f, 80.f, " %");
         addFloat (l, "doubler_mix",    "Doubler Mix",    0.f, 100.f, 1.f, 35.f, " %");
     }

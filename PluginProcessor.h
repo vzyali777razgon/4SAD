@@ -36,6 +36,7 @@ public:
 
 private:
     std::atomic<float>* masterOn = nullptr;
+    bool wasMasterBypassed = false;
     static sad::Layout createLayout (sad::Rack&);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SadAudioProcessor)
 };

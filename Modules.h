@@ -14,7 +14,7 @@ public:
     {
         addFloat (l, "eq_low",     "EQ Low",      -12.f, 12.f, 0.1f, 0.f, " dB");
         addFloat (l, "eq_mid",     "EQ Mid",      -12.f, 12.f, 0.1f, 0.f, " dB");
-        addFloat (l, "eq_midfreq", "EQ Mid Freq", 200.f, 8000.f, 1.f, 1500.f, " Hz");
+        addLogFloat (l, "eq_midfreq", "EQ Mid Freq", 200.f, 8000.f, 1.f, 1500.f, " Hz");
         addFloat (l, "eq_high",    "EQ High",     -12.f, 12.f, 0.1f, 0.f, " dB");
         addFloat (l, "eq_q",       "EQ Q",        0.3f, 4.f, 0.01f, 1.f);
     }
@@ -54,11 +54,11 @@ private:
     {
         const float lo = pLow->load(), mi = pMid->load(), fr = pFreq->load(), hi = pHigh->load(), q = pQ->load();
         if (lo != lastLow)
-            *low.state = *Coeffs::makeLowShelf (sr, 120.0f, 0.707f, dB (lo));
+            *low.state = *Coeffs::makeLowShelf (sr, clampFrequency (120.f, sr), 0.707f, dB (lo));
         if (mi != lastMid || fr != lastFreq || q != lastQ)
-            *mid.state = *Coeffs::makePeakFilter (sr, fr, q, dB (mi));
+            *mid.state = *Coeffs::makePeakFilter (sr, clampFrequency (fr, sr), q, dB (mi));
         if (hi != lastHigh)
-            *high.state = *Coeffs::makeHighShelf (sr, 8000.0f, 0.707f, dB (hi));
+            *high.state = *Coeffs::makeHighShelf (sr, clampFrequency (8000.f, sr), 0.707f, dB (hi));
         lastLow = lo; lastMid = mi; lastFreq = fr; lastHigh = hi; lastQ = q;
     }
 
@@ -82,8 +82,8 @@ public:
         addChoice (l, "comp_mode", "Comp Mode", { "Clean", "FET", "Opto" }, 0);
         addFloat (l, "comp_thresh",  "Comp Threshold", -60.f, 0.f,    0.1f, -18.f, " dB");
         addFloat (l, "comp_ratio",   "Comp Ratio",       1.f, 20.f,   0.1f,   3.f, ":1");
-        addFloat (l, "comp_attack",  "Comp Attack",      0.1f, 100.f, 0.1f,   8.f, " ms");
-        addFloat (l, "comp_release", "Comp Release",    10.f, 800.f,  1.f,  120.f, " ms");
+        addLogFloat (l, "comp_attack",  "Comp Attack",      0.1f, 100.f, 0.1f,   8.f, " ms");
+        addLogFloat (l, "comp_release", "Comp Release",    10.f, 800.f,  1.f,  120.f, " ms");
         addFloat (l, "comp_makeup",  "Comp Makeup",      0.f, 24.f,   0.1f,   3.f, " dB");
         addFloat (l, "comp_mix",     "Comp Mix",         0.f, 100.f,  1.f, 100.f, " %");
     }
@@ -274,7 +274,7 @@ public:
     {
         addFloat (l, "lim_gain",    "Limiter Gain",    0.f,  24.f, 0.1f, 0.f, " dB");
         addFloat (l, "lim_ceiling", "Limiter Ceiling", -12.f, 0.f, 0.1f, -1.f, " dB");
-        addFloat (l, "lim_release", "Limiter Release", 10.f, 500.f, 1.f, 80.f, " ms");
+        addLogFloat (l, "lim_release", "Limiter Release", 10.f, 500.f, 1.f, 80.f, " ms");
     }
 
     void attach (Apvts& a) override

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <mutex>
 #include "Modules.h"
 #include "ModulesFx.h"
 #include "ModulesPitch.h"
@@ -9,8 +10,8 @@
 namespace sad
 {
 // Рэк: все доступные модули + текущая цепочка (какие модули включены в цепочку и в каком порядке).
-// Цепочка хранится в двух буферах: UI пишет в неактивный и переключает индекс,
-// аудиопоток читает активный. Без блокировок.
+// Цепочка хранится в трёх буферах: UI публикует новый снимок, аудиопоток
+// закрепляет читаемый снимок атомарным индексом и не ждёт UI-блокировок.
 class Rack
 {
 public:
@@ -18,6 +19,9 @@ public:
 
     Rack()
     {
+        for (auto& resetRequested : resetRequests)
+            resetRequested.store (false, std::memory_order_relaxed);
+
         // Реестр модулей (индекс = номер в этом списке)
         add<SadNoise>();
         add<SadTune>();
@@ -46,12 +50,33 @@ public:
 
     //==========================================================================
     // Цепочка
-    int chainSize() const noexcept { return chains[(size_t) active.load()].count; }
-    int orderAt (int pos) const { return chains[(size_t) active.load()].ids[(size_t) pos]; }
+    int chainSize() const
+    {
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        return chains[(size_t) active.load (std::memory_order_relaxed)].count;
+    }
+
+    int orderAt (int pos) const
+    {
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        const auto& c = chains[(size_t) active.load (std::memory_order_relaxed)];
+        return pos >= 0 && pos < c.count ? c.ids[(size_t) pos] : -1;
+    }
+
+    std::vector<int> orderSnapshot() const
+    {
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        const auto& c = chains[(size_t) active.load (std::memory_order_relaxed)];
+        std::vector<int> order;
+        order.reserve ((size_t) c.count);
+        order.insert (order.end(), c.ids.begin(), c.ids.begin() + c.count);
+        return order;
+    }
 
     bool inChain (int moduleIndex) const
     {
-        const auto& c = chains[(size_t) active.load()];
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        const auto& c = chains[(size_t) active.load (std::memory_order_relaxed)];
         for (int i = 0; i < c.count; ++i)
             if (c.ids[(size_t) i] == moduleIndex)
                 return true;
@@ -60,17 +85,24 @@ public:
 
     std::vector<int> poolModules() const
     {
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        const auto& c = chains[(size_t) active.load (std::memory_order_relaxed)];
         std::vector<int> pool;
         for (int i = 0; i < numModules(); ++i)
-            if (! inChain (i))
-                pool.push_back (i);
+        {
+            bool found = false;
+            for (int pos = 0; pos < c.count; ++pos)
+                found = found || c.ids[(size_t) pos] == i;
+            if (! found) pool.push_back (i);
+        }
         return pool;
     }
 
     // Следующие методы вызываются только из потока UI
     void moveModule (int from, int to)
     {
-        auto c = chains[(size_t) active.load()];
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        auto c = chains[(size_t) active.load (std::memory_order_relaxed)];
         if (from == to || from < 0 || to < 0 || from >= c.count || to >= c.count)
             return;
 
@@ -83,7 +115,8 @@ public:
 
     void removeFromChain (int pos)
     {
-        auto c = chains[(size_t) active.load()];
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        auto c = chains[(size_t) active.load (std::memory_order_relaxed)];
         if (pos < 0 || pos >= c.count)
             return;
 
@@ -95,25 +128,33 @@ public:
 
     void addToChain (int moduleIndex)
     {
-        auto c = chains[(size_t) active.load()];
-        if (moduleIndex < 0 || moduleIndex >= numModules() || c.count >= kMax || inChain (moduleIndex))
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        auto c = chains[(size_t) active.load (std::memory_order_relaxed)];
+        if (moduleIndex < 0 || moduleIndex >= numModules() || c.count >= kMax)
             return;
 
-        modules[(size_t) moduleIndex]->reset();
+        for (int i = 0; i < c.count; ++i)
+            if (c.ids[(size_t) i] == moduleIndex)
+                return;
+
+        resetRequests[(size_t) moduleIndex].store (true, std::memory_order_release);
         c.ids[(size_t) c.count++] = moduleIndex;
         publish (c);
     }
 
     juce::String getOrderString() const
     {
+        const std::lock_guard<std::mutex> lock (chainMutex);
+        const auto& c = chains[(size_t) active.load (std::memory_order_relaxed)];
         juce::StringArray ids;
-        for (int pos = 0; pos < chainSize(); ++pos)
-            ids.add (modules[(size_t) orderAt (pos)]->getId());
+        for (int pos = 0; pos < c.count; ++pos)
+            ids.add (modules[(size_t) c.ids[(size_t) pos]]->getId());
         return ids.joinIntoString (",");
     }
 
     void setOrderFromString (const juce::String& s)
     {
+        const std::lock_guard<std::mutex> lock (chainMutex);
         Chain c;
         for (auto& id : juce::StringArray::fromTokens (s, ",", ""))
             for (int i = 0; i < numModules(); ++i)
@@ -123,6 +164,8 @@ public:
                     for (int k = 0; k < c.count; ++k) dup = dup || c.ids[(size_t) k] == i;
                     if (! dup) c.ids[(size_t) c.count++] = i;
                 }
+        for (int i = 0; i < numModules(); ++i)
+            resetRequests[(size_t) i].store (true, std::memory_order_release);
         publish (c);
     }
 
@@ -150,43 +193,83 @@ public:
     void prepare (const juce::dsp::ProcessSpec& spec)
     {
         for (auto& m : modules) m->prepare (spec);
-        latency = pitchLatencyFor (spec.sampleRate);
+        latency = 0;
+        for (auto& m : modules)
+            latency += juce::jmax (0, m->getLatency());
         for (auto& v : compBuf) v.assign ((size_t) juce::jmax (1, latency), 0.f);
         compPos = 0;
         compPrimed = false;
     }
 
-    void reset() { for (auto& m : modules) m->reset(); }
+    void reset()
+    {
+        for (size_t i = 0; i < modules.size(); ++i)
+        {
+            modules[i]->reset();
+            resetRequests[i].store (false, std::memory_order_relaxed);
+        }
+        for (auto& v : compBuf) std::fill (v.begin(), v.end(), 0.f);
+        compPos = 0;
+        compDelay = 0;
+        compPrimed = false;
+    }
 
     int getLatency() const noexcept { return latency; }
     void setBpm (double bpm) { for (auto& m : modules) m->setBpm (bpm); }
 
     void process (juce::AudioBuffer<float>& buffer)
     {
-        const auto& c = chains[(size_t) active.load()];
+        int chainIndex;
+        for (;;)
+        {
+            chainIndex = active.load (std::memory_order_acquire);
+            audioReader.store (chainIndex, std::memory_order_release);
+            if (chainIndex == active.load (std::memory_order_acquire))
+                break;
+            audioReader.store (-1, std::memory_order_release);
+        }
+
+        const auto& c = chains[(size_t) chainIndex];
         int activeLatency = 0;
         for (int pos = 0; pos < c.count; ++pos)
         {
             const auto idx = (size_t) c.ids[(size_t) pos];
+            if (resetRequests[idx].exchange (false, std::memory_order_acq_rel))
+                modules[idx]->reset();
             if (onFlags[idx]->load() > 0.5f)
             {
                 modules[idx]->process (buffer);
-                if (modules[idx]->getLatency() > 0) ++activeLatency;
+                activeLatency += juce::jmax (0, modules[idx]->getLatency());
             }
         }
+        audioReader.store (-1, std::memory_order_release);
 
-        // Держим общую задержку постоянной: если ни SadTune, ни SadPitch не работают, задерживаем сами
-        if (activeLatency > 0 || latency <= 0)
+        applyCompensation (buffer, juce::jmax (0, latency - activeLatency));
+    }
+
+    void processBypass (juce::AudioBuffer<float>& buffer)
+    {
+        applyCompensation (buffer, latency);
+    }
+
+private:
+    void applyCompensation (juce::AudioBuffer<float>& buffer, int delaySamples)
+    {
+        if (delaySamples <= 0 || latency <= 0)
         {
             compPrimed = false;
+            compDelay = 0;
             return;
         }
-        if (! compPrimed)
+
+        if (! compPrimed || compDelay != delaySamples)
         {
             for (auto& v : compBuf) std::fill (v.begin(), v.end(), 0.f);
             compPos = 0;
+            compDelay = delaySamples;
             compPrimed = true;
         }
+
         const int chs = juce::jmin (buffer.getNumChannels(), 2);
         for (int ch = 0; ch < chs; ++ch)
         {
@@ -198,13 +281,12 @@ public:
                 const float in = d[i];
                 d[i] = cb[(size_t) pp];
                 cb[(size_t) pp] = in;
-                if (++pp >= latency) pp = 0;
+                if (++pp >= delaySamples) pp = 0;
             }
         }
-        compPos = (compPos + buffer.getNumSamples()) % juce::jmax (1, latency);
+        compPos = (compPos + buffer.getNumSamples()) % delaySamples;
     }
 
-private:
     struct Chain
     {
         std::array<int, kMax> ids {};
@@ -213,9 +295,13 @@ private:
 
     void publish (const Chain& c)
     {
-        const int next = 1 - active.load();
+        const int current = active.load (std::memory_order_acquire);
+        const int reader = audioReader.load (std::memory_order_acquire);
+        int next = 0;
+        while (next == current || next == reader)
+            ++next;
         chains[(size_t) next] = c;
-        active.store (next);
+        active.store (next, std::memory_order_release);
     }
 
     template <typename T, typename... Args>
@@ -223,10 +309,12 @@ private:
 
     std::vector<std::unique_ptr<Module>> modules;
     std::vector<std::atomic<float>*> onFlags;
-    std::array<Chain, 2> chains {};
-    std::atomic<int> active { 0 };
+    std::array<std::atomic<bool>, kMax> resetRequests;
+    std::array<Chain, 3> chains {};
+    mutable std::mutex chainMutex;
+    std::atomic<int> active { 0 }, audioReader { -1 };
 
-    int latency = 0, compPos = 0;
+    int latency = 0, compPos = 0, compDelay = 0;
     bool compPrimed = false;
     std::array<std::vector<float>, 2> compBuf;
 };
