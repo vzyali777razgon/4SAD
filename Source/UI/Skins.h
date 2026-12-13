@@ -236,28 +236,81 @@ inline void paintPattern (juce::Graphics& g, juce::Rectangle<float> r, const Ski
 
 inline void paintPedalBody (juce::Graphics& g, juce::Rectangle<float> r, const Skin& s, bool mini = false)
 {
-    const float corner = mini ? 7.f : 26.f;
+    const float corner = mini ? 7.f : 23.f;
     juce::Path body;
     body.addRoundedRectangle (r, corner);
 
     if (! mini)
-        juce::DropShadow (juce::Colours::black.withAlpha (0.55f), 22, { 0, 10 }).drawForPath (g, body);
+        juce::DropShadow (juce::Colours::black.withAlpha (0.72f), 25, { 0, 12 }).drawForPath (g, body);
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (s.top), r.getX(), r.getY(),
-                                             juce::Colour (s.bottom), r.getX(), r.getBottom(), false));
+    // Cast-metal shell: dark side wall, top bevel and inset faceplate.
+    g.setGradientFill (juce::ColourGradient (juce::Colour (s.trim).darker (0.62f), r.getX(), r.getY(),
+                                             juce::Colour (s.bottom).darker (0.35f), r.getX(), r.getBottom(), false));
     g.fillPath (body);
+
+    auto face = r.reduced (mini ? 1.5f : 5.f);
+    juce::Path facePath;
+    facePath.addRoundedRectangle (face, mini ? 6.f : 19.f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (s.top).brighter (0.10f), face.getX(), face.getY(),
+                                             juce::Colour (s.bottom), face.getX(), face.getBottom(), false));
+    g.fillPath (facePath);
 
     {
         juce::Graphics::ScopedSaveState save (g);
-        g.reduceClipRegion (body);
-        paintPattern (g, r, s, mini);
+        g.reduceClipRegion (facePath);
+        paintPattern (g, face, s, mini);
 
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.20f), r.getX(), r.getY(),
-                                                 juce::Colours::white.withAlpha (0.0f), r.getX(), r.getY() + r.getHeight() * 0.45f, false));
-        g.fillRect (r.withHeight (r.getHeight() * 0.45f));
+        // Soft studio reflection across the upper half of the enclosure.
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (mini ? 0.12f : 0.19f),
+                                                 face.getX(), face.getY(),
+                                                 juce::Colours::white.withAlpha (0.0f),
+                                                 face.getX(), face.getY() + face.getHeight() * 0.43f, false));
+        g.fillRect (face.withHeight (face.getHeight() * 0.48f));
+
+        if (! mini)
+        {
+            // Fine brushed-metal grain.
+            g.setColour (juce::Colours::white.withAlpha (0.025f));
+            for (float y = face.getY() + 2.f; y < face.getBottom(); y += 4.f)
+                g.drawHorizontalLine ((int) y, face.getX() + 8.f, face.getRight() - 8.f);
+        }
     }
 
-    g.setColour (juce::Colour (s.trim));
-    g.strokePath (body, juce::PathStrokeType (mini ? 1.f : 3.f));
+    if (! mini)
+    {
+        // Raised inner lip and a hairline highlight make the casing read as a real pedal.
+        g.setColour (juce::Colours::black.withAlpha (0.28f));
+        g.strokePath (facePath, juce::PathStrokeType (4.f));
+        g.setColour (juce::Colours::white.withAlpha (0.20f));
+        g.strokePath (facePath, juce::PathStrokeType (1.f),
+                      juce::AffineTransform::translation (0.f, -1.f));
+
+        // Four recessed enclosure screws, each with a metallic head and slot.
+        const float inset = 14.f, screw = 5.2f;
+        const juce::Point<float> screws[] = {
+            { r.getX() + inset, r.getY() + inset },
+            { r.getRight() - inset, r.getY() + inset },
+            { r.getX() + inset, r.getBottom() - inset },
+            { r.getRight() - inset, r.getBottom() - inset }
+        };
+        for (auto p : screws)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.52f));
+            g.fillEllipse (p.x - screw, p.y - screw + 1.f, screw * 2.f, screw * 2.f);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xffe5e7eb), p.x - screw, p.y - screw,
+                                                     juce::Colour (0xff555a61), p.x + screw, p.y + screw, true));
+            g.fillEllipse (p.x - screw + 0.7f, p.y - screw + 0.7f, screw * 2.f - 1.4f, screw * 2.f - 1.4f);
+            g.setColour (juce::Colour (0xff34373d).withAlpha (0.9f));
+            g.drawLine (p.x - 2.2f, p.y + 2.2f, p.x + 2.2f, p.y - 2.2f, 1.1f);
+        }
+    }
+    else
+    {
+        g.setColour (juce::Colour (s.trim).withAlpha (0.9f));
+        g.strokePath (facePath, juce::PathStrokeType (0.8f));
+    }
+
+    g.setColour (juce::Colour (s.trim).withAlpha (mini ? 0.85f : 0.95f));
+    g.strokePath (body, juce::PathStrokeType (mini ? 1.f : 2.f));
 }
 } // namespace sad::ui
