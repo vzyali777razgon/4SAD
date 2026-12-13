@@ -46,6 +46,48 @@ bool detectsFrequency (double sampleRate, float targetHz)
     return true;
 }
 
+bool detectsHarmonicVoice (double sampleRate, float fundamentalHz)
+{
+    sad::PitchEngine engine;
+    engine.prepare (sampleRate);
+    engine.setMix (0.f);
+
+    constexpr int blockSize = 256, blockCount = 60;
+    juce::AudioBuffer<float> block (1, blockSize);
+    double phase = 0.0;
+    float detectedHz = 0.f;
+
+    for (int blockIndex = 0; blockIndex < blockCount; ++blockIndex)
+    {
+        for (int i = 0; i < blockSize; ++i)
+        {
+            const double p = phase;
+            block.getWritePointer (0)[i] = 0.1f * std::sin ((float) p)
+                                           + 0.28f * std::sin ((float) (2.0 * p))
+                                           + 0.36f * std::sin ((float) (3.0 * p))
+                                           + 0.16f * std::sin ((float) (4.0 * p));
+            phase += 2.0 * juce::MathConstants<double>::pi * fundamentalHz / sampleRate;
+        }
+
+        engine.process (block, [&] (float frequency, bool voiced)
+        {
+            if (voiced)
+                detectedHz = frequency;
+            return sad::PitchEngine::Target {};
+        });
+    }
+
+    const float centsError = detectedHz > 0.f
+                           ? std::abs (1200.f * std::log2 (detectedHz / fundamentalHz)) : 1.0e6f;
+    if (centsError > 35.f)
+    {
+        std::cerr << "Harmonic voice pitch failed at " << fundamentalHz << " Hz / " << sampleRate
+                  << " Hz: detected " << detectedHz << " Hz\n";
+        return false;
+    }
+    return true;
+}
+
 bool shiftsFrequency()
 {
     constexpr double sampleRate = 48000.0;
@@ -103,6 +145,9 @@ int main()
     for (const float frequency : { 55.f, 82.4f, 110.f, 220.f, 440.f, 880.f })
         for (const double sampleRate : { 44100.0, 48000.0, 96000.0 })
             passed = detectsFrequency (sampleRate, frequency) && passed;
+    for (const float frequency : { 82.4f, 110.f, 220.f })
+        for (const double sampleRate : { 44100.0, 96000.0 })
+            passed = detectsHarmonicVoice (sampleRate, frequency) && passed;
     passed = shiftsFrequency() && passed;
 
     if (passed)

@@ -41,9 +41,9 @@ SadAudioProcessorEditor::SadAudioProcessorEditor (SadAudioProcessor& p)
     addAndMakeVisible (hint);
 
     addMouseListener (this, true);
-    setSize (1100, 650);
+    setSize (1240, 760);
     setResizable (true, true);
-    setResizeLimits (1000, 620, 1800, 1000);
+    setResizeLimits (1080, 700, 1900, 1100);
     startTimerHz (30);
 }
 

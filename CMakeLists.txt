@@ -32,6 +32,30 @@ target_sources(SadPlugin PRIVATE
     PluginProcessor.cpp
     PluginEditor.cpp)
 
+set(SAD_RENDERED_ASSETS
+    assets/rendered/noise.png
+    assets/rendered/tune.png
+    assets/rendered/pitch.png
+    assets/rendered/eq.png
+    assets/rendered/cheq.png
+    assets/rendered/comp.png
+    assets/rendered/sat.png
+    assets/rendered/deess.png
+    assets/rendered/doubler.png
+    assets/rendered/delay.png
+    assets/rendered/reverb.png
+    assets/rendered/stereo.png
+    assets/rendered/flanger.png
+    assets/rendered/chorus.png
+    assets/rendered/phaser.png
+    assets/rendered/flangus.png
+    assets/rendered/limiter.png
+    assets/rendered/knob.png)
+juce_add_binary_data(SadPluginAssets
+    NAMESPACE PluginAssets
+    SOURCES ${SAD_RENDERED_ASSETS})
+target_link_libraries(SadPlugin PRIVATE SadPluginAssets)
+
 target_compile_options(SadPlugin PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
 target_compile_definitions(SadPlugin PUBLIC

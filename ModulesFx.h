@@ -9,6 +9,8 @@ namespace sad
 class SadNoise : public Module
 {
 public:
+    std::atomic<float> uiReductionDb { 0.f };
+
     SadNoise() : Module ("SadNoise", "noise") {}
 
     void addParameters (Layout& l) override
@@ -28,7 +30,7 @@ public:
     }
 
     void prepare (const juce::dsp::ProcessSpec& s) override { sr = (float) s.sampleRate; reset(); }
-    void reset() override { envPower = 0.f; gain = 1.f; gateOpen = true; holdSamples = 0; }
+    void reset() override { envPower = 0.f; gain = 1.f; gateOpen = true; holdSamples = 0; uiReductionDb.store (0.f); }
 
     // Linked RMS detection, hysteresis and hold keep quiet syllables from being clipped.
     void process (juce::AudioBuffer<float>& b) override
@@ -40,6 +42,7 @@ public:
         const float aClose = 1.f - std::exp (-1.f / (juce::jmax (20.f, release->load()) * 0.001f * sr));
         const int chs = b.getNumChannels(), n = b.getNumSamples();
         const int requestedHold = juce::roundToInt (hold->load() * 0.001f * sr);
+        float peakReduction = 0.f;
 
         for (int i = 0; i < n; ++i)
         {
@@ -72,8 +75,10 @@ public:
             const float target = dB (-cutDb);
 
             gain += (target - gain) * (target > gain ? aOpen : aClose);
+            peakReduction = juce::jmax (peakReduction, -20.f * std::log10 (juce::jmax (gain, 1.0e-6f)));
             for (int c = 0; c < chs; ++c) b.getWritePointer (c)[i] *= gain;
         }
+        uiReductionDb.store (peakReduction);
     }
 
 private:
@@ -152,6 +157,8 @@ private:
 class SadDeEss : public Module
 {
 public:
+    std::atomic<float> uiReductionDb { 0.f };
+
     SadDeEss() : Module ("SadDeEss", "deess") {}
 
     void addParameters (Layout& l) override
@@ -179,7 +186,7 @@ public:
         reset();
     }
 
-    void reset() override { hp.reset(); envHp = envFull = 0.f; gSm = 1.f; }
+    void reset() override { hp.reset(); envHp = envFull = 0.f; gSm = 1.f; uiReductionDb.store (0.f); }
 
     void process (juce::AudioBuffer<float>& b) override
     {
@@ -197,6 +204,7 @@ public:
         const float minG = dB (-6.f - 18.f * am);
         const float aE = 1.f - std::exp (-1.f / (0.002f * s)), rE = 1.f - std::exp (-1.f / (0.05f * s));
         const float aG = 1.f - std::exp (-1.f / (0.001f * s)), rG = 1.f - std::exp (-1.f / (0.06f * s));
+        float peakReduction = 0.f;
 
         for (int start = 0; start < n; start += capacity)
         {
@@ -225,12 +233,13 @@ public:
                 envFull += (fullLevel > envFull ? aE : rE) * (fullLevel - envFull);
 
                 float target = 1.f;
-                if (envFull > 1.0e-4f)
+                if (am > 0.f && envFull > 1.0e-4f)
                 {
                     const float r = envHp / envFull;
                     if (r > thrR) target = juce::jmax (minG, thrR / r);
                 }
                 gSm += (target - gSm) * (target < gSm ? aG : rG);
+                peakReduction = juce::jmax (peakReduction, -20.f * std::log10 (juce::jmax (gSm, 1.0e-6f)));
 
                 for (int c = 0; c < chs; ++c)
                 {
@@ -240,6 +249,7 @@ public:
                     b.getWritePointer (c)[start + i] = x + m * (y - x);
                 }
             }
+            uiReductionDb.store (peakReduction);
         }
     }
 
@@ -763,8 +773,9 @@ public:
 
         for (int i = 0; i < b.getNumSamples(); ++i)
         {
-            float mono = b.getReadPointer (0)[i];
-            if (chs > 1) mono = 0.5f * (mono + b.getReadPointer (1)[i]);
+            const float dryL = b.getReadPointer (0)[i];
+            const float dryR = chs > 1 ? b.getReadPointer (1)[i] : dryL;
+            const float mono = 0.5f * (dryL + dryR);
             buf[(size_t) wp] = mono;
 
             float oL = 0.f, oR = 0.f;
@@ -788,11 +799,14 @@ public:
 
             if (chs > 1)
             {
-                b.getWritePointer (0)[i] += oL * m;
-                b.getWritePointer (1)[i] += oR * m;
+                b.getWritePointer (0)[i] = dryL + m * (oL - dryL);
+                b.getWritePointer (1)[i] = dryR + m * (oR - dryR);
             }
             else
-                b.getWritePointer (0)[i] += 0.5f * (oL + oR) * m;
+            {
+                const float wet = 0.5f * (oL + oR);
+                b.getWritePointer (0)[i] = dryL + m * (wet - dryL);
+            }
 
             wp = (wp + 1) & mask;
         }

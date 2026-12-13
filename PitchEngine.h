@@ -128,7 +128,7 @@ public:
 
 private:
     static constexpr int kMask = 16383;
-    static constexpr int win = 512, hop = 128, kMaxSeg = 480;
+    static constexpr int win = 768, hop = 128, kMaxSeg = 480;
 
     // Прыжок на период. Точное место стыка ищем по совпадению недавней истории выхода
     // (то, что мы только что проиграли) с историей вокруг нового места чтения.
@@ -226,9 +226,11 @@ private:
             for (int tau = 1; tau <= maxLag; ++tau)
             {
                 double sum = 0.0;
+                const int start = maxLag - tau;
                 for (int j = 0; j < win; ++j)
                 {
-                    const double dlt = (double) scratch[(size_t) j] - (double) scratch[(size_t) (j + tau)];
+                    const double dlt = (double) scratch[(size_t) (start + j)]
+                                     - (double) scratch[(size_t) (start + j + tau)];
                     sum += dlt * dlt;
                 }
                 diff[(size_t) tau] = (float) sum;

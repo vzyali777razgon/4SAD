@@ -268,6 +268,8 @@ private:
 class SadLimiter : public Module
 {
 public:
+    std::atomic<float> uiReductionDb { 0.f };
+
     SadLimiter() : Module ("SadLimiter", "limiter") {}
 
     void addParameters (Layout& l) override
@@ -291,7 +293,7 @@ public:
         inGain.setRampDurationSeconds (0.02);
     }
 
-    void reset() override { limiter.reset(); inGain.reset(); }
+    void reset() override { limiter.reset(); inGain.reset(); uiReductionDb.store (0.f); }
 
     void process (juce::AudioBuffer<float>& b) override
     {
@@ -302,7 +304,16 @@ public:
         juce::dsp::AudioBlock<float> block (b);
         juce::dsp::ProcessContextReplacing<float> ctx (block);
         inGain.process (ctx);
+        float inputPeak = 0.f;
+        for (int c = 0; c < b.getNumChannels(); ++c)
+            inputPeak = juce::jmax (inputPeak, b.getMagnitude (c, 0, b.getNumSamples()));
         limiter.process (ctx);
+        float outputPeak = 0.f;
+        for (int c = 0; c < b.getNumChannels(); ++c)
+            outputPeak = juce::jmax (outputPeak, b.getMagnitude (c, 0, b.getNumSamples()));
+        const float reduction = inputPeak > outputPeak && outputPeak > 1.0e-6f
+                              ? 20.f * std::log10 (inputPeak / outputPeak) : 0.f;
+        uiReductionDb.store (juce::jmax (0.f, reduction));
     }
 
 private:
