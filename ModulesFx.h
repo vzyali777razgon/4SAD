@@ -13,9 +13,10 @@ public:
 
     void addParameters (Layout& l) override
     {
-        addFloat (l, "noise_thresh",  "Noise Threshold", -80.f, -20.f, 0.1f, -55.f, " dB");
-        addFloat (l, "noise_reduce",  "Noise Reduction",   0.f,  40.f, 0.1f,  20.f, " dB");
+        addFloat (l, "noise_thresh",  "Noise Threshold", -80.f, -20.f, 0.1f, -45.f, " dB");
+        addFloat (l, "noise_reduce",  "Noise Reduction",   0.f,  40.f, 0.1f,  24.f, " dB");
         addFloat (l, "noise_release", "Noise Release",    20.f, 600.f, 1.f,  150.f, " ms");
+        addFloat (l, "noise_hold",    "Noise Hold",         0.f, 250.f, 1.f,   55.f, " ms");
     }
 
     void attach (Apvts& a) override
@@ -23,38 +24,63 @@ public:
         thresh  = a.getRawParameterValue ("noise_thresh");
         reduce  = a.getRawParameterValue ("noise_reduce");
         release = a.getRawParameterValue ("noise_release");
+        hold    = a.getRawParameterValue ("noise_hold");
     }
 
     void prepare (const juce::dsp::ProcessSpec& s) override { sr = (float) s.sampleRate; reset(); }
-    void reset() override { env = 0.f; gain = 1.f; }
+    void reset() override { envPower = 0.f; gain = 1.f; gateOpen = true; holdSamples = 0; }
 
-    // Мягкий экспандер: чем тише сигнал под порогом, тем сильнее он приглушается (до предела Reduce)
+    // Linked RMS detection, hysteresis and hold keep quiet syllables from being clipped.
     void process (juce::AudioBuffer<float>& b) override
     {
         const float th = thresh->load(), maxCut = reduce->load();
-        const float aEnv = 1.f - std::exp (-1.f / (0.0005f * sr)), rEnv = 1.f - std::exp (-1.f / (0.04f * sr));
-        const float aG = 1.f - std::exp (-1.f / (0.002f * sr));
-        const float rG = 1.f - std::exp (-1.f / (release->load() * 0.001f * sr));
+        const float aEnv = 1.f - std::exp (-1.f / (0.003f * sr));
+        const float rEnv = 1.f - std::exp (-1.f / (0.06f * sr));
+        const float aOpen = 1.f - std::exp (-1.f / (0.003f * sr));
+        const float aClose = 1.f - std::exp (-1.f / (juce::jmax (20.f, release->load()) * 0.001f * sr));
         const int chs = b.getNumChannels(), n = b.getNumSamples();
+        const int requestedHold = juce::roundToInt (hold->load() * 0.001f * sr);
 
         for (int i = 0; i < n; ++i)
         {
-            float lvl = 0.f;
-            for (int c = 0; c < chs; ++c) lvl = juce::jmax (lvl, std::abs (b.getReadPointer (c)[i]));
-            env += (lvl > env ? aEnv : rEnv) * (lvl - env);
+            float power = 0.f;
+            for (int c = 0; c < chs; ++c)
+            {
+                const float x = b.getReadPointer (c)[i];
+                power += x * x;
+            }
+            power /= (float) juce::jmax (1, chs);
+            envPower += (power > envPower ? aEnv : rEnv) * (power - envPower);
 
-            const float envDb = 20.f * std::log10 (juce::jmax (env, 1.0e-6f));
-            const float cutDb = envDb < th ? juce::jmin (maxCut, (th - envDb) * 2.f) : 0.f;   // отношение 3:1
+            const float envDb = 10.f * std::log10 (juce::jmax (envPower, 1.0e-12f));
+            if (gateOpen)
+            {
+                if (envDb >= th - 3.f)
+                    holdSamples = requestedHold;
+                else if (holdSamples > 0)
+                    --holdSamples;
+                else
+                    gateOpen = false;
+            }
+            else if (envDb >= th)
+            {
+                gateOpen = true;
+                holdSamples = requestedHold;
+            }
+
+            const float cutDb = gateOpen ? 0.f : juce::jmin (maxCut, juce::jmax (0.f, (th - envDb) * 2.f));
             const float target = dB (-cutDb);
 
-            gain += (target - gain) * (target > gain ? aG : rG);
+            gain += (target - gain) * (target > gain ? aOpen : aClose);
             for (int c = 0; c < chs; ++c) b.getWritePointer (c)[i] *= gain;
         }
     }
 
 private:
-    float sr = 44100.f, env = 0.f, gain = 1.f;
-    Param thresh = nullptr, reduce = nullptr, release = nullptr;
+    float sr = 44100.f, envPower = 0.f, gain = 1.f;
+    int holdSamples = 0;
+    bool gateOpen = true;
+    Param thresh = nullptr, reduce = nullptr, release = nullptr, hold = nullptr;
 };
 
 //==============================================================================
@@ -129,7 +155,7 @@ public:
     void addParameters (Layout& l) override
     {
         addChoice (l, "deess_mode", "DeEss Mode", { "Split", "Wide" }, 0);
-        addFloat (l, "deess_amount", "DeEss Amount", 0.f, 100.f, 1.f, 40.f, " %");
+        addFloat (l, "deess_amount", "DeEss Amount", 0.f, 100.f, 1.f, 55.f, " %");
         addFloat (l, "deess_freq",   "DeEss Freq", 3000.f, 12000.f, 10.f, 6500.f, " Hz");
         addFloat (l, "deess_mix",    "DeEss Mix", 0.f, 100.f, 1.f, 100.f, " %");
     }
@@ -170,21 +196,26 @@ public:
 
         const float s = (float) sr, am = amount->load() * 0.01f, m = mix->load() * 0.01f;
         const bool wide = mode->load() > 0.5f;
-        const float thrR = 0.65f - 0.5f * am;
+        const float thrR = 0.55f - 0.45f * am;
         const float minG = dB (-6.f - 18.f * am);
-        const float aE = 1.f - std::exp (-1.f / (0.001f * s)), rE = 1.f - std::exp (-1.f / (0.04f * s));
-        const float aG = 1.f - std::exp (-1.f / (0.0005f * s)), rG = 1.f - std::exp (-1.f / (0.025f * s));
+        const float aE = 1.f - std::exp (-1.f / (0.002f * s)), rE = 1.f - std::exp (-1.f / (0.05f * s));
+        const float aG = 1.f - std::exp (-1.f / (0.001f * s)), rG = 1.f - std::exp (-1.f / (0.06f * s));
 
         for (int i = 0; i < n; ++i)
         {
-            float hpMax = 0.f, fullMax = 0.f;
+            float hpPower = 0.f, fullPower = 0.f;
             for (int c = 0; c < chs; ++c)
             {
-                hpMax   = juce::jmax (hpMax,   std::abs (scratch.getReadPointer (c)[i]));
-                fullMax = juce::jmax (fullMax, std::abs (b.getReadPointer (c)[i]));
+                const float h = scratch.getReadPointer (c)[i];
+                const float x = b.getReadPointer (c)[i];
+                hpPower += h * h;
+                fullPower += x * x;
             }
-            envHp   += (hpMax   > envHp   ? aE : rE) * (hpMax   - envHp);
-            envFull += (fullMax > envFull ? aE : rE) * (fullMax - envFull);
+            const float invChannels = 1.f / (float) juce::jmax (1, chs);
+            const float hpLevel = std::sqrt (hpPower * invChannels);
+            const float fullLevel = std::sqrt (fullPower * invChannels);
+            envHp   += (hpLevel   > envHp   ? aE : rE) * (hpLevel   - envHp);
+            envFull += (fullLevel > envFull ? aE : rE) * (fullLevel - envFull);
 
             float target = 1.f;
             if (envFull > 1.0e-4f)

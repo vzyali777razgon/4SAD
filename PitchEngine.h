@@ -259,15 +259,16 @@ private:
                 for (int i = 0; i < nc; ++i)
                     if (cmnd[(size_t) cand[i]] <= cmnd[(size_t) cand[bestC]] + 0.08f) { est = cand[i]; break; }
 
-                // непрерывность: если уже следим за голосом, берём ближайшего по высоте
+                // Combine periodicity confidence with continuity to avoid sticking to a weak octave.
                 if (voiced && freq > 0.f)
                 {
-                    float bestD = 1.0e9f;
+                    float bestScore = 1.0e9f;
                     for (int i = 0; i < nc; ++i)
                     {
                         const float fc = (float) (detRate / (double) cand[i]);
-                        const float dist = std::abs (std::log2 (fc / freq));
-                        if (dist < bestD) { bestD = dist; est = cand[i]; }
+                        const float semitones = 12.f * std::abs (std::log2 (fc / freq));
+                        const float score = cmnd[(size_t) cand[i]] + 0.025f * semitones;
+                        if (score < bestScore) { bestScore = score; est = cand[i]; }
                     }
                 }
             }

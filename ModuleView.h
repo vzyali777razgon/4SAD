@@ -1,6 +1,6 @@
 #pragma once
 #include <vector>
-#include "../PluginProcessor.h"
+#include "PluginProcessor.h"
 #include "Skins.h"
 #include "SadLookAndFeel.h"
 #include "Widgets.h"
@@ -16,7 +16,8 @@ inline const std::vector<KnobSpec>& knobsFor (const juce::String& id)
     static const std::vector<KnobSpec> noise = {
         { "noise_thresh",  "Thresh",  "Порог: тише этого уровня шум режется" },
         { "noise_reduce",  "Reduce",  "На сколько дБ приглушать шум" },
-        { "noise_release", "Release", "Как плавно закрывается шумодав" } };
+        { "noise_release", "Release", "Как плавно закрывается шумодав" },
+        { "noise_hold",    "Hold",    "Время удержания шумодава открытым после сигнала" } };
     static const std::vector<KnobSpec> tune = {
         { "tune_speed",  "Speed",  "Скорость подтяжки. 0 это робот, больше это естественнее" },
         { "tune_amount", "Amount", "Сила коррекции в процентах" },
@@ -272,7 +273,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat();
+        auto r = getLocalBounds().toFloat();
         g.setColour (juce::Colour (0xff0c0c0e));
         g.fillRoundedRectangle (r, 8.f);
         g.setColour (juce::Colour (0xff3a3020));

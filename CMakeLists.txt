@@ -29,8 +29,8 @@ juce_add_plugin(SadPlugin
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
 target_sources(SadPlugin PRIVATE
-    Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    PluginProcessor.cpp
+    PluginEditor.cpp)
 
 target_compile_options(SadPlugin PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
